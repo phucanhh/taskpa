@@ -69,6 +69,7 @@ public partial class DynamicIslandWindow : Window
     private bool _isDialogOpen;
     private bool _hiddenByFullscreen;
     private bool _draggingCtrlVol;
+    private DateTime _holdOpenUntilUtc = DateTime.MinValue;
     private Color? _activeMediaAccent;
     private readonly int? _fixedMonitorIndex;
 
@@ -122,7 +123,13 @@ public partial class DynamicIslandWindow : Window
                 return;
             }
 
-            if (IsCursorInsideIslandHalo(8))
+            if (IsCursorInsideIslandHalo(12))
+            {
+                _holdOpenUntilUtc = DateTime.MinValue;
+                return;
+            }
+
+            if (DateTime.UtcNow < _holdOpenUntilUtc)
             {
                 return;
             }
@@ -393,6 +400,7 @@ public partial class DynamicIslandWindow : Window
     private void PrevPage_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        _holdOpenUntilUtc = DateTime.UtcNow.AddMilliseconds(900);
         do
         {
             _activePage = (_activePage - 1 + TotalPages) % TotalPages;
@@ -403,6 +411,7 @@ public partial class DynamicIslandWindow : Window
     private void NextPage_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        _holdOpenUntilUtc = DateTime.UtcNow.AddMilliseconds(900);
         do
         {
             _activePage = (_activePage + 1) % TotalPages;
@@ -472,16 +481,19 @@ public partial class DynamicIslandWindow : Window
             case IslandState.Media:
                 _activePage = 0;
                 _currentState = IslandState.Expanded;
+                if (!IsCursorInsideIslandHalo(12)) _holdOpenUntilUtc = DateTime.UtcNow.AddSeconds(4.5);
                 ApplyActiveExpandedPage();
                 break;
 
             case IslandState.Hardware:
                 _activePage = 5;
                 _currentState = IslandState.Expanded;
+                if (!IsCursorInsideIslandHalo(12)) _holdOpenUntilUtc = DateTime.UtcNow.AddSeconds(4.5);
                 ApplyActiveExpandedPage();
                 break;
 
             case IslandState.Expanded:
+                if (!IsCursorInsideIslandHalo(12)) _holdOpenUntilUtc = DateTime.UtcNow.AddSeconds(4.5);
                 ApplyActiveExpandedPage();
                 break;
         }
@@ -512,12 +524,12 @@ public partial class DynamicIslandWindow : Window
 
         var (targetW, targetH) = _activePage switch
         {
-            0 => (720.0, 82.0),
-            1 => (690.0, 108.0),
-            2 => (690.0, 128.0),
-            3 => (640.0, 114.0),
-            4 => (600.0, 118.0),
-            _ => (640.0, 102.0)
+            0 => (700.0, 88.0),
+            1 => (700.0, 108.0),
+            2 => (700.0, 128.0),
+            3 => (700.0, 114.0),
+            4 => (700.0, 118.0),
+            _ => (700.0, 104.0)
         };
 
         if (_activePage == 1)

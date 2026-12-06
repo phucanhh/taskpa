@@ -443,13 +443,18 @@ public partial class App : Application
         if (_islandWindow == null) return;
         if (_islandWindow.Visibility == Visibility.Visible)
         {
-            _islandWindow.SwitchState(DynamicIslandWindow.IslandState.Expanded);
-            foreach (var isl in _extraIslands) isl.SwitchState(DynamicIslandWindow.IslandState.Expanded);
+            _islandWindow.SwitchState(DynamicIslandWindow.IslandState.Media);
+            foreach (var isl in _extraIslands) isl.SwitchState(DynamicIslandWindow.IslandState.Media);
         }
         else
         {
             _islandWindow.Visibility = Visibility.Visible;
-            foreach (var isl in _extraIslands) isl.Visibility = Visibility.Visible;
+            _islandWindow.SwitchState(DynamicIslandWindow.IslandState.Media);
+            foreach (var isl in _extraIslands)
+            {
+                isl.Visibility = Visibility.Visible;
+                isl.SwitchState(DynamicIslandWindow.IslandState.Media);
+            }
         }
     }
 
