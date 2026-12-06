@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Taskpa Launchpad"
-        Height="640" Width="840"
+        Height="620" Width="820"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -10,87 +10,153 @@
         ShowInTaskbar="False"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        FontFamily="{StaticResource AppFont}"
         MouseLeftButtonDown="Window_MouseLeftButtonDown">
 
     <Window.Resources>
-        <DropShadowEffect x:Key="GlassShadow" BlurRadius="40" ShadowDepth="12" Direction="270" Color="#000000" Opacity="0.75" />
+        <DropShadowEffect x:Key="GlassShadow" BlurRadius="34" ShadowDepth="10" Direction="270" Color="#000000" Opacity="0.68" />
 
         <Style x:Key="AppTileStyle" TargetType="Button">
-            <Setter Property="Background" Value="#12FFFFFF" />
+            <Setter Property="Background" Value="#10FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="#25FFFFFF" />
+            <Setter Property="BorderBrush" Value="#20FFFFFF" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Width" Value="118" />
-            <Setter Property="Height" Value="100" />
-            <Setter Property="Margin" Value="8" />
+            <Setter Property="Width" Value="114" />
+            <Setter Property="Height" Value="96" />
+            <Setter Property="Margin" Value="6" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="tb" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" Padding="8">
+                        <Border x:Name="tb" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="tb" Property="Background" Value="#2838BDF8" />
-                                <Setter TargetName="tb" Property="BorderBrush" Value="#6038BDF8" />
+                                <Setter TargetName="tb" Property="Background" Value="#226EE7B7" />
+                                <Setter TargetName="tb" Property="BorderBrush" Value="#666EE7B7" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="tb" Property="Background" Value="#4538BDF8" />
+                                <Setter TargetName="tb" Property="Background" Value="#366EE7B7" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="SlimScrollThumb" TargetType="Thumb">
+            <Setter Property="Background" Value="#34FFFFFF" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="3" Margin="1,0" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource SlimScrollThumb}" />
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Border Background="#E60D1017" CornerRadius="26" BorderBrush="#33FFFFFF" BorderThickness="1.5" Effect="{StaticResource GlassShadow}" Margin="16">
-        <Grid Margin="24">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+    <Border CornerRadius="20" BorderBrush="#40FFFFFF" BorderThickness="1" Effect="{StaticResource GlassShadow}" Margin="16" ClipToBounds="True">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#EA10141E" Offset="0.0" />
+                <GradientStop Color="#F0161B28" Offset="1.0" />
+            </LinearGradientBrush>
+        </Border.Background>
 
-            <Grid Grid.Row="0" Margin="0,0,0,16">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="🚀" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center" />
-                    <StackPanel>
-                        <TextBlock Text="Taskpa Launchpad" Foreground="#FFFFFF" FontWeight="Bold" FontSize="18" />
-                        <TextBlock Text="Quick application launcher &amp; search" Foreground="#9CA3AF" FontSize="11" />
-                    </StackPanel>
-                </StackPanel>
-                <Button Content="✕" Width="28" Height="28" Background="#20FFFFFF" Foreground="#9CA3AF" BorderThickness="0" HorizontalAlignment="Right" Click="Close_Click" Cursor="Hand">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border Background="{TemplateBinding Background}" CornerRadius="8">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-            </Grid>
-
-            <Border Grid.Row="1" Background="#18FFFFFF" CornerRadius="14" Padding="14,10" Margin="0,0,0,20">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="🔍" FontSize="14" Foreground="#9CA3AF" Margin="0,0,10,0" VerticalAlignment="Center" />
-                    <TextBox x:Name="SearchBox" Grid.Column="1" Background="Transparent" Foreground="#FFFFFF" CaretBrush="#FFFFFF" BorderThickness="0" FontSize="14" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown" />
-                </Grid>
+        <Grid>
+            <Border IsHitTestVisible="False" Height="2" VerticalAlignment="Top" Margin="22,0.5,22,0" CornerRadius="1" Opacity="0.55">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#08FFFFFF" Offset="0.0" />
+                        <GradientStop Color="#AAFFFFFF" Offset="0.5" />
+                        <GradientStop Color="#08FFFFFF" Offset="1.0" />
+                    </LinearGradientBrush>
+                </Border.Background>
             </Border>
 
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <WrapPanel x:Name="AppsPanel" HorizontalAlignment="Center">
+            <Grid Margin="24,20,24,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                </WrapPanel>
-            </ScrollViewer>
+                <Grid Grid.Row="0" Margin="0,0,0,16" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="#246EE7B7" BorderBrush="#556EE7B7" BorderThickness="1" Margin="0,0,12,0">
+                            <TextBlock Text="&#xE71D;" FontFamily="{StaticResource IconFont}" Foreground="#6EE7B7" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Taskpa Launchpad" Foreground="#FFFFFF" FontWeight="Bold" FontSize="17" VerticalAlignment="Center" />
+                                <Border Background="#1CFFFFFF" CornerRadius="8" Padding="7,1.5" Margin="9,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AppCountText" Text="0" Foreground="#CBD5E1" FontSize="10.5" FontWeight="SemiBold" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Quick application launcher &amp; search" Foreground="#94A3B8" FontSize="11.5" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </StackPanel>
 
-            <Grid Grid.Row="3" Margin="0,16,0,0">
-                <TextBlock Text="Press Esc or click ✕ to close • Press Enter on search to open first result" Foreground="#6B7280" FontSize="11" VerticalAlignment="Center" />
+                    <Button Width="30" Height="30" Background="#14FFFFFF" Foreground="#CBD5E1" BorderThickness="0" HorizontalAlignment="Right" VerticalAlignment="Center" Click="Close_Click" Cursor="Hand">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11" />
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="9">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="b" Property="Background" Value="#D9E11D48" />
+                                        <Setter Property="Foreground" Value="#FFFFFF" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+
+                <Border Grid.Row="1" Background="#14FFFFFF" BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="12" Padding="13,9" Margin="0,0,0,16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13.5" Foreground="#6EE7B7" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="SearchPlaceholder" Text="Search applications, tools, or settings..." Foreground="#64748B" FontSize="13" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <TextBox x:Name="SearchBox" Background="Transparent" Foreground="#FFFFFF" CaretBrush="#6EE7B7" BorderThickness="0" FontSize="13" VerticalAlignment="Center" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                    <WrapPanel x:Name="AppsPanel" HorizontalAlignment="Center" />
+                </ScrollViewer>
+
+                <Grid Grid.Row="3" Margin="0,12,0,0">
+                    <TextBlock Text="Esc to close  ·  Enter to launch top match" Foreground="#64748B" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="Win + Alt + L" Foreground="#475569" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
             </Grid>
         </Grid>
     </Border>

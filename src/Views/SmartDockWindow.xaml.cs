@@ -368,8 +368,10 @@ public partial class SmartDockWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero)
         {
+            double visualScaleY = VisualTreeHelper.GetDpi(this).DpiScaleY;
+            double safeScaleY = Math.Max(mon.DpiScaleY, visualScaleY);
             int pxW = mon.WidthPx;
-            int pxH = (int)Math.Round(Height * mon.DpiScaleY);
+            int pxH = (int)Math.Round(Height * safeScaleY);
             int bottomPx = (TaskbarManager.IsTaskbarHidden || _settings.DockAutoHide)
                 ? mon.MonitorPx.Bottom
                 : mon.WorkAreaPx.Bottom;

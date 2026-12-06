@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,7 +16,6 @@ namespace Taskpa.Views;
 public class LaunchpadApp
 {
     public string Name { get; set; } = string.Empty;
-    public string Icon { get; set; } = "📁";
     public string Command { get; set; } = string.Empty;
     public string Args { get; set; } = string.Empty;
     public ImageSource? IconSource { get; set; }
@@ -24,38 +24,79 @@ public class LaunchpadApp
 public partial class LaunchpadWindow : Window
 {
     private readonly List<LaunchpadApp> _allApps = new();
+    private bool _appsLoaded;
 
     public LaunchpadWindow()
     {
         InitializeComponent();
-        InitializeAppsList();
         Loaded += LaunchpadWindow_Loaded;
         KeyDown += LaunchpadWindow_KeyDown;
+        Deactivated += (_, _) => { if (IsVisible) Hide(); };
     }
 
-    private void InitializeAppsList()
+    private void EnsureAppsLoaded()
     {
-        _allApps.AddRange(new List<LaunchpadApp>
+        if (_appsLoaded) return;
+        _appsLoaded = true;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void TryAdd(string name, string cmd, string args = "", ImageSource? customIcon = null)
         {
-            new() { Name = "File Explorer", Command = "explorer.exe", IconSource = IconExtractorService.GetThemeIcon("explorer") },
-            new() { Name = "PowerShell", Command = "powershell.exe", IconSource = IconExtractorService.GetThemeIcon("terminal") },
-            new() { Name = "Command Prompt", Command = "cmd.exe", IconSource = IconExtractorService.GetIconForFile("cmd.exe") },
-            new() { Name = "Web Browser", Command = "https://google.com", IconSource = IconExtractorService.GetThemeIcon("browser") },
-            new() { Name = "Notepad", Command = "notepad.exe", IconSource = IconExtractorService.GetThemeIcon("notepad") },
-            new() { Name = "Calculator", Command = "calc.exe", IconSource = IconExtractorService.GetIconForFile("calc.exe") },
-            new() { Name = "Task Manager", Command = "taskmgr.exe", IconSource = IconExtractorService.GetThemeIcon("taskmgr") },
-            new() { Name = "Control Panel", Command = "control.exe", IconSource = IconExtractorService.GetThemeIcon("ControlPlanel") },
-            new() { Name = "Settings", Command = "ms-settings:", IconSource = IconExtractorService.GetThemeIcon("ControlPlanel") },
-            new() { Name = "Paint", Command = "mspaint.exe", IconSource = IconExtractorService.GetIconForFile("mspaint.exe") },
-            new() { Name = "Snipping Tool", Command = "snippingtool.exe", IconSource = IconExtractorService.GetIconForFile("snippingtool.exe") },
-            new() { Name = "Recycle Bin", Command = "explorer.exe", Args = "shell:RecycleBinFolder", IconSource = IconExtractorService.GetThemeIcon("Trash_Empty") }
-        });
+            if (string.IsNullOrWhiteSpace(name) || !seen.Add(name)) return;
+            var icon = customIcon ?? IconExtractorService.GetIconForFile(cmd);
+            _allApps.Add(new LaunchpadApp { Name = name, Command = cmd, Args = args, IconSource = icon });
+        }
+
+        TryAdd("File Explorer", "explorer.exe");
+        TryAdd("Terminal", "wt.exe");
+        TryAdd("PowerShell", "powershell.exe");
+        TryAdd("Task Manager", "taskmgr.exe");
+        TryAdd("Notepad", "notepad.exe");
+        TryAdd("Calculator", "calc.exe");
+        TryAdd("Paint", "mspaint.exe");
+        TryAdd("Snipping Tool", "snippingtool.exe");
+        TryAdd("Settings", "ms-settings:", customIcon: IconExtractorService.GetIconForFile("control.exe"));
+        TryAdd("Control Panel", "control.exe");
+        TryAdd("Recycle Bin", "explorer.exe", "shell:RecycleBinFolder", IconExtractorService.GetRecycleBinNativeIcon(true));
+
+        string[] startDirs =
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+            Environment.GetFolderPath(Environment.SpecialFolder.Programs)
+        };
+
+        var discovered = new List<(string Name, string Path)>();
+        foreach (string dir in startDirs)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            try
+            {
+                foreach (string lnk in Directory.EnumerateFiles(dir, "*.lnk", SearchOption.AllDirectories))
+                {
+                    string name = Path.GetFileNameWithoutExtension(lnk);
+                    if (name.Contains("Uninstall", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Readme", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Help", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Documentation", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    discovered.Add((name, lnk));
+                }
+            }
+            catch { }
+        }
+
+        foreach (var item in discovered.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).Take(48))
+        {
+            TryAdd(item.Name, item.Path);
+        }
     }
 
     private void LaunchpadWindow_Loaded(object sender, RoutedEventArgs e)
     {
         var helper = new WindowInteropHelper(this);
         Win32.MakeToolWindow(helper.Handle, noActivate: false);
+        EnsureAppsLoaded();
         PopulateApps(_allApps);
     }
 
@@ -67,7 +108,9 @@ public partial class LaunchpadWindow : Window
         }
         else
         {
+            EnsureAppsLoaded();
             SearchBox.Text = string.Empty;
+            SearchPlaceholder.Visibility = Visibility.Visible;
             PopulateApps(_allApps);
             Show();
             Activate();
@@ -78,8 +121,12 @@ public partial class LaunchpadWindow : Window
     private void PopulateApps(IEnumerable<LaunchpadApp> apps)
     {
         AppsPanel.Children.Clear();
+        var list = apps.ToList();
+        AppCountText.Text = list.Count.ToString();
 
-        foreach (var app in apps)
+        var iconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+        foreach (var app in list)
         {
             var btn = new Button
             {
@@ -111,22 +158,24 @@ public partial class LaunchpadWindow : Window
             {
                 iconElement = new TextBlock
                 {
-                    Text = app.Icon,
-                    FontSize = 32,
+                    Text = "\uE71D",
+                    FontFamily = iconFont,
+                    Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183)),
+                    FontSize = 26,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 8)
+                    Margin = new Thickness(0, 4, 0, 10)
                 };
             }
 
             var txtName = new TextBlock
             {
                 Text = app.Name,
-                Foreground = Brushes.White,
+                Foreground = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
                 FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
+                FontWeight = FontWeights.Medium,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 100
+                MaxWidth = 96
             };
 
             stack.Children.Add(iconElement);
@@ -157,7 +206,7 @@ public partial class LaunchpadWindow : Window
         {
             if (app.Command == "wt.exe")
             {
-                Process.Start(new ProcessStartInfo("powershell.exe") { UseShellExecute = true });
+                try { Process.Start(new ProcessStartInfo("powershell.exe") { UseShellExecute = true }); } catch { }
                 Hide();
             }
         }
@@ -165,14 +214,16 @@ public partial class LaunchpadWindow : Window
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        string query = SearchBox.Text.Trim().ToLowerInvariant();
+        string query = SearchBox.Text.Trim();
+        SearchPlaceholder.Visibility = string.IsNullOrEmpty(query) ? Visibility.Visible : Visibility.Collapsed;
+
         if (string.IsNullOrEmpty(query))
         {
             PopulateApps(_allApps);
         }
         else
         {
-            var filtered = _allApps.Where(a => a.Name.ToLowerInvariant().Contains(query)).ToList();
+            var filtered = _allApps.Where(a => a.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
             PopulateApps(filtered);
         }
     }
@@ -181,10 +232,10 @@ public partial class LaunchpadWindow : Window
     {
         if (e.Key == Key.Enter)
         {
-            string query = SearchBox.Text.Trim().ToLowerInvariant();
+            string query = SearchBox.Text.Trim();
             var target = string.IsNullOrEmpty(query)
                 ? _allApps.FirstOrDefault()
-                : _allApps.FirstOrDefault(a => a.Name.ToLowerInvariant().Contains(query));
+                : _allApps.FirstOrDefault(a => a.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
 
             if (target != null)
             {
@@ -201,16 +252,15 @@ public partial class LaunchpadWindow : Window
         }
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e)
+    private void Close_Click(object sender, RoutedEventArgs e) => Hide();
+
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        Hide();
+        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource == this)
-        {
-            Hide();
-        }
+        if (e.OriginalSource == this) Hide();
     }
 }
