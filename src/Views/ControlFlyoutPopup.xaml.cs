@@ -97,7 +97,18 @@ public partial class ControlFlyoutPopup : Window
         };
 
         _audioService.VolumeChanged += OnExternalVolumeChanged;
-        Closed += (_, _) => _audioService.VolumeChanged -= OnExternalVolumeChanged;
+        _mediaService.TrackChanged += OnExternalTrackChanged;
+        Closed += (_, _) =>
+        {
+            _audioService.VolumeChanged -= OnExternalVolumeChanged;
+            _mediaService.TrackChanged -= OnExternalTrackChanged;
+        };
+    }
+
+    private void OnExternalTrackChanged(MediaTrackInfo track)
+    {
+        if (!IsVisible) return;
+        Dispatcher.BeginInvoke(SyncMediaAndAudio);
     }
 
     private void OnExternalVolumeChanged(int percent, bool muted)

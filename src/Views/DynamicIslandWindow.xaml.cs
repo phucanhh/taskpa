@@ -858,7 +858,7 @@ public partial class DynamicIslandWindow : Window
             var radios = await Windows.Devices.Radios.Radio.GetRadiosAsync();
             var bt = System.Linq.Enumerable.FirstOrDefault(radios, r => r.Kind == Windows.Devices.Radios.RadioKind.Bluetooth);
             bool isOn = bt?.State == Windows.Devices.Radios.RadioState.On;
-            Dispatcher.BeginInvoke(() =>
+            _ = Dispatcher.BeginInvoke(() =>
             {
                 BluetoothStatusText.Text = bt == null ? "Devices" : (isOn ? "On" : "Off");
                 BluetoothPill.Opacity = bt == null || isOn ? 1.0 : 0.55;
@@ -866,18 +866,20 @@ public partial class DynamicIslandWindow : Window
         }
         catch
         {
-            Dispatcher.BeginInvoke(() => BluetoothStatusText.Text = "Devices");
+            _ = Dispatcher.BeginInvoke(() => BluetoothStatusText.Text = "Devices");
         }
     }
 
     private void ShowVolumeHud(int percent, bool muted)
     {
+        if (_currentState == IslandState.Expanded) return;
+
         double trackW = 160.0;
         VolFillBar.Width = muted ? 0 : Math.Clamp(percent / 100.0 * trackW, 0, trackW);
         VolPercentText.Text = muted ? "Mute" : $"{percent}%";
         VolIcon.Text = muted || percent == 0 ? "\uE74F" : (percent < 35 ? "\uE992" : (percent < 70 ? "\uE994" : "\uE767"));
 
-        if (_currentState != IslandState.Expanded && _currentState != IslandState.Volume)
+        if (_currentState != IslandState.Volume)
         {
             SwitchState(IslandState.Volume);
         }

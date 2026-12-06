@@ -59,8 +59,9 @@ public partial class SettingsWindow : Window
         IslandAutoHideCheck.IsChecked = _settings.IslandAutoHide;
         IslandAutoMediaCheck.IsChecked = _settings.IslandAutoExpandMedia;
 
-        ShowWeatherCheck.IsChecked = _settings.ShowWeather;
-        ShowClockCheck.IsChecked = _settings.ShowClock;
+        var widgets = _settings.DockWidgets ?? AppSettings.CreateDefaultDockWidgets();
+        ShowWeatherCheck.IsChecked = widgets.Any(w => string.Equals(w, "weather", StringComparison.OrdinalIgnoreCase));
+        ShowClockCheck.IsChecked = widgets.Any(w => string.Equals(w, "calendar", StringComparison.OrdinalIgnoreCase));
         DockAutoHideCheck.IsChecked = _settings.DockAutoHide;
         LockDockIconsCheck.IsChecked = _settings.LockDockIcons;
 
@@ -273,7 +274,19 @@ public partial class SettingsWindow : Window
         _settings.LockDockIcons = LockDockIconsCheck.IsChecked == true;
         _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
         _settings.ShowClock = ShowClockCheck.IsChecked == true;
+
+        _settings.DockWidgets ??= AppSettings.CreateDefaultDockWidgets();
+        SetDockWidgetEnabled("weather", _settings.ShowWeather);
+        SetDockWidgetEnabled("calendar", _settings.ShowClock);
+
         _settings.Save();
+    }
+
+    private void SetDockWidgetEnabled(string widgetId, bool enabled)
+    {
+        bool exists = _settings.DockWidgets.Any(w => string.Equals(w, widgetId, StringComparison.OrdinalIgnoreCase));
+        if (enabled && !exists) _settings.DockWidgets.Add(widgetId);
+        else if (!enabled && exists) _settings.DockWidgets.RemoveAll(w => string.Equals(w, widgetId, StringComparison.OrdinalIgnoreCase));
     }
 
     private void TestIsland_Mini(object sender, RoutedEventArgs e) => _islandWindow.SwitchState(DynamicIslandWindow.IslandState.Mini);

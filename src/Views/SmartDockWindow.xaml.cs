@@ -53,6 +53,8 @@ public partial class SmartDockWindow : Window
     private int _springIdCounter;
     private Point _dragStartPoint;
     private PinnedAppItem? _draggedPinnedItem;
+    private string _lastPinnedFingerprint = "";
+    private string _lastWidgetsFingerprint = "";
 
     private TextBlock? _wWeatherIcon;
     private TextBlock? _wWeatherTemp;
@@ -176,6 +178,7 @@ public partial class SmartDockWindow : Window
         _weatherService.WeatherUpdated += OnDockWeatherUpdated;
         _monitorService.MetricsUpdated += OnDockMetricsUpdated;
         _mediaService.TrackChanged += OnDockMediaUpdated;
+        _audioService.VolumeChanged += OnDockVolumeChanged;
 
         _spring.Register("dock.slideY", 0.0, 19.0, 0.25, v => DockSlideTransform.Y = v);
         _spring.Register("dock.opacity", 1.0, 18.0, 0.01, v => DockSlideContainer.Opacity = Math.Clamp(v, 0.0, 1.0));
@@ -233,6 +236,7 @@ public partial class SmartDockWindow : Window
         _weatherService.WeatherUpdated -= OnDockWeatherUpdated;
         _monitorService.MetricsUpdated -= OnDockMetricsUpdated;
         _mediaService.TrackChanged -= OnDockMediaUpdated;
+        _audioService.VolumeChanged -= OnDockVolumeChanged;
     }
 
     private bool IsCursorInsideDockHalo(int marginPx = 26)
@@ -324,6 +328,7 @@ public partial class SmartDockWindow : Window
 
             double radius = fullWidth ? 0 : _settings.DockCornerRadius;
             double innerRadius = Math.Max(0, radius - 1);
+            OuterHaloBorder.Height = Math.Clamp(_settings.DockHeight, 56, 86);
             DockBorder.CornerRadius = new CornerRadius(radius);
             OuterHaloBorder.CornerRadius = new CornerRadius(fullWidth ? 0 : radius + 2);
             OuterHaloBorder.Margin = fullWidth ? new Thickness(0) : new Thickness(6, 0, 6, 6);
@@ -354,8 +359,21 @@ public partial class SmartDockWindow : Window
                 LiquidGlassBackdrop.ApplyGpuBlurBehind(hwnd, palette.AcrylicTintAbgr, _settings.EnableGpuBackdrop && fullWidth);
             }
 
-            RebuildPinnedApps();
-            RebuildDockWidgets();
+            string pinnedFp = string.Join("|", _settings.PinnedApps.Select(p => $"{p.Id}:{p.Target}:{p.Name}"));
+            if (!string.Equals(pinnedFp, _lastPinnedFingerprint, StringComparison.Ordinal))
+            {
+                _lastPinnedFingerprint = pinnedFp;
+                RebuildPinnedApps();
+            }
+
+            var widgetIds = _settings.DockWidgets ?? AppSettings.CreateDefaultDockWidgets();
+            string widgetsFp = string.Join("|", widgetIds);
+            if (!string.Equals(widgetsFp, _lastWidgetsFingerprint, StringComparison.Ordinal))
+            {
+                _lastWidgetsFingerprint = widgetsFp;
+                RebuildDockWidgets();
+            }
+
             UpdatePosition();
         });
     }
@@ -1547,6 +1565,16 @@ public partial class SmartDockWindow : Window
             if (_wRamText != null) _wRamText.Text = $"{metrics.RamPercent:0}%";
             if (_wCpuBarFill != null) _wCpuBarFill.Width = Math.Clamp(90.0 * metrics.CpuPercent / 100.0, 4, 90);
             if (_wRamBarFill != null) _wRamBarFill.Width = Math.Clamp(90.0 * metrics.RamPercent / 100.0, 4, 90);
+        });
+    }
+
+    private void OnDockVolumeChanged(int percent, bool muted)
+    {
+        if (_wMuteGlyph == null) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_wMuteGlyph != null)
+                _wMuteGlyph.Text = muted || percent == 0 ? "\uE74F" : "\uE767";
         });
     }
 
