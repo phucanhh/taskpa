@@ -97,16 +97,7 @@ public partial class DynamicIslandWindow : Window
         double miniW = Math.Max(120.0, _settings.IslandWidth);
         _spring.Register("w", miniW, 20.0, 0.3, v => IslandBorder.Width = Math.Max(110, v));
         _spring.Register("h", 23.0, 20.0, 0.3, v => IslandBorder.Height = Math.Max(4, v));
-        _spring.Register("r", 11.5, 20.0, 0.2, v =>
-        {
-            double cr = Math.Max(2, v);
-            bool isNotch = string.Equals(_settings.IslandStyle, "Notch", StringComparison.OrdinalIgnoreCase);
-            var radius = isNotch ? new CornerRadius(0, 0, cr, cr) : new CornerRadius(cr);
-            var innerRadius = isNotch ? new CornerRadius(0, 0, Math.Max(1, cr - 1), Math.Max(1, cr - 1)) : new CornerRadius(Math.Max(1, cr - 1));
-            IslandBorder.CornerRadius = radius;
-            IslandTopGlow.CornerRadius = isNotch ? new CornerRadius(0) : innerRadius;
-            IslandBottomDepth.CornerRadius = innerRadius;
-        });
+        _spring.Register("r", 11.5, 20.0, 0.2, ApplyIslandCornerRadius);
 
         _clockTimer = new DispatcherTimer(DispatcherPriority.Background);
         _clockTimer.Tick += (s, e) => UpdateClockAndScheduleNextMinute();
@@ -214,6 +205,17 @@ public partial class DynamicIslandWindow : Window
         }
     }
 
+    private void ApplyIslandCornerRadius(double r)
+    {
+        double cr = Math.Max(2, r);
+        bool isNotch = string.Equals(_settings.IslandStyle, "Notch", StringComparison.OrdinalIgnoreCase);
+        var radius = isNotch ? new CornerRadius(0, 0, cr, cr) : new CornerRadius(cr);
+        var innerRadius = isNotch ? new CornerRadius(0, 0, Math.Max(1, cr - 1), Math.Max(1, cr - 1)) : new CornerRadius(Math.Max(1, cr - 1));
+        IslandBorder.CornerRadius = radius;
+        IslandTopGlow.CornerRadius = isNotch ? new CornerRadius(0) : innerRadius;
+        IslandBottomDepth.CornerRadius = innerRadius;
+    }
+
     public void ApplySettings()
     {
         Dispatcher.BeginInvoke(() =>
@@ -262,6 +264,7 @@ public partial class DynamicIslandWindow : Window
                     _spring.SetTarget("w", 152.0);
                     _spring.SetTarget("h", 6.5);
                     _spring.SetTarget("r", 3.2);
+                    ApplyIslandCornerRadius(3.2);
                 }
                 else
                 {
@@ -270,7 +273,12 @@ public partial class DynamicIslandWindow : Window
                     _spring.SetTarget("w", Math.Max(120.0, _settings.IslandWidth));
                     _spring.SetTarget("h", 23.0);
                     _spring.SetTarget("r", 11.5);
+                    ApplyIslandCornerRadius(11.5);
                 }
+            }
+            else
+            {
+                ApplyIslandCornerRadius(22.0);
             }
 
             UpdatePrivacyDotsVisibility();
@@ -387,7 +395,7 @@ public partial class DynamicIslandWindow : Window
         do
         {
             _activePage = (_activePage - 1 + TotalPages) % TotalPages;
-        } while (_activePage == AgyPageIndex && !_agyService.Current.IsIdeRunning);
+        } while (_activePage == AgyPageIndex);
         ApplyActiveExpandedPage();
     }
 
@@ -397,7 +405,7 @@ public partial class DynamicIslandWindow : Window
         do
         {
             _activePage = (_activePage + 1) % TotalPages;
-        } while (_activePage == AgyPageIndex && !_agyService.Current.IsIdeRunning);
+        } while (_activePage == AgyPageIndex);
         ApplyActiveExpandedPage();
     }
 
@@ -480,12 +488,15 @@ public partial class DynamicIslandWindow : Window
 
     private void ApplyActiveExpandedPage()
     {
+        if (_activePage == AgyPageIndex) _activePage = 0;
+
         ExpandedStateGrid.Visibility = Visibility.Visible;
         PageDotsPanel.Visibility = Visibility.Visible;
 
         PageMedia.Visibility = _activePage == 0 ? Visibility.Visible : Visibility.Collapsed;
         PageControls.Visibility = _activePage == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PageAgy.Visibility = _activePage == AgyPageIndex ? Visibility.Visible : Visibility.Collapsed;
+        PageAgy.Visibility = Visibility.Collapsed;
+        Dot2.Visibility = Visibility.Collapsed;
         PageTimer.Visibility = _activePage == 3 ? Visibility.Visible : Visibility.Collapsed;
         PageQuickLaunch.Visibility = _activePage == 4 ? Visibility.Visible : Visibility.Collapsed;
         PageHardware.Visibility = _activePage == 5 ? Visibility.Visible : Visibility.Collapsed;
