@@ -396,6 +396,77 @@ public static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern void SwitchToThisWindow(IntPtr hWnd, [MarshalAs(UnmanagedType.Bool)] bool fAltTab);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool AllowSetForegroundWindow(int dwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
+    public static void ForceForegroundWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !IsWindow(hwnd)) return;
+
+        try
+        {
+            AllowSetForegroundWindow(-1);
+
+            if (IsIconic(hwnd))
+            {
+                ShowWindowAsync(hwnd, SW_RESTORE);
+            }
+            else if (!IsWindowVisible(hwnd))
+            {
+                ShowWindowAsync(hwnd, SW_SHOW);
+            }
+
+            IntPtr fgHwnd = GetForegroundWindow();
+            uint curTid = GetCurrentThreadId();
+            uint fgTid = fgHwnd != IntPtr.Zero ? GetWindowThreadProcessId(fgHwnd, out _) : 0;
+            uint targetTid = GetWindowThreadProcessId(hwnd, out _);
+
+            bool attachedFg = false;
+            bool attachedTarget = false;
+            try
+            {
+                if (fgTid != 0 && fgTid != curTid)
+                    attachedFg = AttachThreadInput(curTid, fgTid, true);
+                if (targetTid != 0 && targetTid != curTid)
+                    attachedTarget = AttachThreadInput(curTid, targetTid, true);
+
+                BringWindowToTop(hwnd);
+                if (!SetForegroundWindow(hwnd))
+                {
+                    SwitchToThisWindow(hwnd, true);
+                }
+            }
+            finally
+            {
+                if (attachedTarget) AttachThreadInput(curTid, targetTid, false);
+                if (attachedFg) AttachThreadInput(curTid, fgTid, false);
+            }
+        }
+        catch
+        {
+            try { SwitchToThisWindow(hwnd, true); } catch { }
+        }
+    }
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);

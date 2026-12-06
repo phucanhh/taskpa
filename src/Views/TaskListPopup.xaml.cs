@@ -372,10 +372,9 @@ public partial class TaskListPopup : Window
             if (entry.WindowHandles.Count > 0)
             {
                 IntPtr hwnd = entry.WindowHandles[0];
-                if (Win32.IsIconic(hwnd)) Win32.ShowWindow(hwnd, Win32.SW_RESTORE);
-                Win32.SetForegroundWindow(hwnd);
                 Hide();
                 _onClosedOrHidden();
+                Win32.ForceForegroundWindow(hwnd);
             }
         };
 

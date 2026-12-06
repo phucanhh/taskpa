@@ -260,10 +260,8 @@ public partial class WindowPreviewPopup : Window
             };
             overlayCard.MouseLeftButtonUp += (_, _) =>
             {
-                if (Win32.IsIconic(targetHwnd))
-                    Win32.ShowWindow(targetHwnd, Win32.SW_RESTORE);
-                Win32.SetForegroundWindow(targetHwnd);
                 HidePopup();
+                Win32.ForceForegroundWindow(targetHwnd);
             };
 
             _overlayCardsPanel.Children.Add(overlayCard);

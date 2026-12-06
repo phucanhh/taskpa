@@ -526,19 +526,11 @@ public partial class SmartDockWindow : Window
                     return;
                 }
                 PlayJumpAnimation(btn);
+                _previewPopup?.HidePopup();
 
                 if (_pinnedActiveGroups.TryGetValue(btn, out var activeGroup) && activeGroup != null && activeGroup.Windows.Count > 0)
                 {
-                    IntPtr target = activeGroup.PrimaryHwnd;
-                    if (Win32.IsIconic(target))
-                        Win32.ShowWindow(target, Win32.SW_RESTORE);
-                    else if (activeGroup.IsActive && activeGroup.Windows.Count == 1)
-                        Win32.ShowWindow(target, Win32.SW_MINIMIZE);
-                    else
-                        Win32.SetForegroundWindow(target);
-
-                    if (!Win32.IsIconic(target))
-                        Win32.SetForegroundWindow(target);
+                    ActivateOrToggleGroup(activeGroup);
                 }
                 else
                 {
@@ -802,16 +794,8 @@ public partial class SmartDockWindow : Window
             if (btn.DataContext is RunningAppGroup g && g.Windows.Count > 0)
             {
                 PlayJumpAnimation(btn);
-                IntPtr target = g.PrimaryHwnd;
-                if (Win32.IsIconic(target))
-                    Win32.ShowWindow(target, Win32.SW_RESTORE);
-                else if (g.IsActive && g.Windows.Count == 1)
-                    Win32.ShowWindow(target, Win32.SW_MINIMIZE);
-                else
-                    Win32.SetForegroundWindow(target);
-
-                if (!Win32.IsIconic(target))
-                    Win32.SetForegroundWindow(target);
+                _previewPopup?.HidePopup();
+                ActivateOrToggleGroup(g);
             }
         };
 
@@ -846,6 +830,45 @@ public partial class SmartDockWindow : Window
         pill.Background = group.IsActive ? ActivePillBrush : (group.AllMinimized ? MinimizedPillBrush : RunningPillBrush);
     }
 
+    private static void ActivateOrToggleGroup(RunningAppGroup group)
+    {
+        if (group.Windows.Count == 0) return;
+
+        IntPtr fg = Win32.GetForegroundWindow();
+        if (group.Windows.Count == 1)
+        {
+            IntPtr target = group.Windows[0].Hwnd;
+            if (Win32.IsIconic(target))
+            {
+                Win32.ForceForegroundWindow(target);
+            }
+            else if (fg == target)
+            {
+                Win32.ShowWindowAsync(target, Win32.SW_MINIMIZE);
+            }
+            else
+            {
+                Win32.ForceForegroundWindow(target);
+            }
+            return;
+        }
+
+        int activeIdx = -1;
+        for (int i = 0; i < group.Windows.Count; i++)
+        {
+            if (group.Windows[i].Hwnd == fg)
+            {
+                activeIdx = i;
+                break;
+            }
+        }
+
+        IntPtr nextTarget = activeIdx >= 0
+            ? group.Windows[(activeIdx + 1) % group.Windows.Count].Hwnd
+            : group.PrimaryHwnd;
+        Win32.ForceForegroundWindow(nextTarget);
+    }
+
     private void ShowRunningGroupContextMenu(RunningAppGroup group)
     {
         var menu = CreateTrackedContextMenu();
@@ -872,11 +895,7 @@ public partial class SmartDockWindow : Window
         }
 
         var restoreItem = new MenuItem { Header = "Show Window" };
-        restoreItem.Click += (s, e) =>
-        {
-            Win32.ShowWindow(group.PrimaryHwnd, Win32.SW_RESTORE);
-            Win32.SetForegroundWindow(group.PrimaryHwnd);
-        };
+        restoreItem.Click += (s, e) => Win32.ForceForegroundWindow(group.PrimaryHwnd);
 
         var minItem = new MenuItem { Header = "Minimize" };
         minItem.Click += (s, e) =>
