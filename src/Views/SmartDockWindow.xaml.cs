@@ -1295,10 +1295,12 @@ public partial class SmartDockWindow : Window
             _monitorService,
             onClosedOrHidden: () => ScheduleAutoHideIfNeeded());
 
-        var screenPx = anchor.PointToScreen(new Point(anchor.ActualWidth / 2.0, 0));
-        var mon = MonitorHelper.GetTargetMonitor(ResolveMonitorIndex());
         bool openDown = string.Equals(_settings.DockPosition, "Top", StringComparison.OrdinalIgnoreCase);
-        _controlFlyout.ToggleModeAt(mode, screenPx, mon, openDown);
+        var btnCenterPx = anchor.PointToScreen(new Point(anchor.ActualWidth / 2.0, 0));
+        var dockEdgePx = DockBorder.PointToScreen(new Point(0, openDown ? DockBorder.ActualHeight : 0));
+        var anchorPx = new Point(btnCenterPx.X, dockEdgePx.Y);
+        var mon = MonitorHelper.GetTargetMonitor(ResolveMonitorIndex());
+        _controlFlyout.ToggleModeAt(mode, anchorPx, mon, openDown);
     }
 
     private UIElement CreateQuickTogglesWidget()

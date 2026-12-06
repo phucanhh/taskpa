@@ -38,6 +38,9 @@ public partial class ControlFlyoutPopup : Window
     private bool _draggingCcVolume;
     private bool _draggingCcBrightness;
     private int _currentBrightness = 75;
+    private Point _lastAnchorPx;
+    private DisplayMonitorInfo? _lastMonitor;
+    private bool _lastOpenDown;
 
     private static readonly SolidColorBrush ActiveBlueBrush;
     private static readonly SolidColorBrush InactiveCircleBrush;
@@ -104,11 +107,23 @@ public partial class ControlFlyoutPopup : Window
         }
 
         _currentMode = mode;
+        _lastAnchorPx = anchorScreenPx;
+        _lastMonitor = mon;
+        _lastOpenDown = openDown;
+
         BluetoothView.Visibility = mode == ControlFlyoutMode.Bluetooth ? Visibility.Visible : Visibility.Collapsed;
         SoundView.Visibility = mode == ControlFlyoutMode.Sound ? Visibility.Visible : Visibility.Collapsed;
         ControlCenterView.Visibility = mode == ControlFlyoutMode.ControlCenter ? Visibility.Visible : Visibility.Collapsed;
 
+        Opacity = 0;
+        Show();
+        UpdateLayout();
         SyncMediaAndAudio();
+        UpdatePillVisual(CcBrightnessTrack, CcBrightnessFill, CcBrightnessLabel, _currentBrightness);
+        RepositionAtLastAnchor();
+
+        Opacity = 1;
+        Activate();
 
         if (mode == ControlFlyoutMode.Bluetooth)
         {
@@ -125,37 +140,39 @@ public partial class ControlFlyoutPopup : Window
             _ = RefreshControlCenterBluetoothAsync();
             _ = RefreshBrightnessAsync();
         }
+    }
 
-        Opacity = 0;
-        Show();
+    private void RepositionAtLastAnchor()
+    {
+        if (_lastMonitor == null || !IsVisible) return;
         UpdateLayout();
-        SyncMediaAndAudio();
-        UpdatePillVisual(CcBrightnessTrack, CcBrightnessFill, CcBrightnessLabel, _currentBrightness);
+
+        var mon = _lastMonitor;
+        var visualDpi = VisualTreeHelper.GetDpi(this);
+        double scaleX = Math.Max(mon.DpiScaleX, visualDpi.DpiScaleX);
+        double scaleY = Math.Max(mon.DpiScaleY, visualDpi.DpiScaleY);
 
         double wDip = ActualWidth > 0 ? ActualWidth : Width;
         double hDip = ActualHeight > 0 ? ActualHeight : 340;
-        int pxW = (int)Math.Round(wDip * mon.DpiScaleX);
-        int pxH = (int)Math.Round(hDip * mon.DpiScaleY);
-        int gapPx = (int)Math.Round(10 * mon.DpiScaleY);
+        int pxW = (int)Math.Round(wDip * scaleX);
+        int pxH = (int)Math.Round(hDip * scaleY);
+        int gapPx = (int)Math.Round(10 * scaleY);
 
         int minLeft = mon.MonitorPx.Left + 10;
         int maxLeft = Math.Max(minLeft, mon.MonitorPx.Right - pxW - 10);
-        int pxLeft = Math.Clamp((int)Math.Round(anchorScreenPx.X) - pxW / 2, minLeft, maxLeft);
+        int pxLeft = Math.Clamp((int)Math.Round(_lastAnchorPx.X) - pxW / 2, minLeft, maxLeft);
 
         int minTop = mon.MonitorPx.Top + 10;
         int maxTop = Math.Max(minTop, mon.MonitorPx.Bottom - pxH - 10);
-        int pxTop = openDown
-            ? Math.Clamp((int)Math.Round(anchorScreenPx.Y) + gapPx, minTop, maxTop)
-            : Math.Clamp((int)Math.Round(anchorScreenPx.Y) - pxH - gapPx, minTop, maxTop);
+        int pxTop = _lastOpenDown
+            ? Math.Clamp((int)Math.Round(_lastAnchorPx.Y) + gapPx, minTop, maxTop)
+            : Math.Clamp((int)Math.Round(_lastAnchorPx.Y) - pxH - gapPx, minTop, maxTop);
 
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero)
         {
-            Win32.SetWindowPos(hwnd, Win32.HWND_TOPMOST, pxLeft, pxTop, pxW, pxH, 0);
+            Win32.SetWindowPos(hwnd, Win32.HWND_TOPMOST, pxLeft, pxTop, pxW, pxH, Win32.SWP_NOACTIVATE);
         }
-
-        Opacity = 1;
-        Activate();
     }
 
     private static void UpdatePillVisual(Border track, Border fill, TextBlock label, int percent)
@@ -232,6 +249,7 @@ public partial class ControlFlyoutPopup : Window
                         SafeLaunch("ms-settings:bluetooth");
                     }));
                 }
+                RepositionAtLastAnchor();
             });
         }
         catch { }
@@ -272,6 +290,7 @@ public partial class ControlFlyoutPopup : Window
                         SafeLaunch("ms-settings:sound");
                     }));
                 }
+                RepositionAtLastAnchor();
             });
         }
         catch { }
