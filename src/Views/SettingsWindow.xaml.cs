@@ -62,6 +62,7 @@ public partial class SettingsWindow : Window
         ShowWeatherCheck.IsChecked = _settings.ShowWeather;
         ShowClockCheck.IsChecked = _settings.ShowClock;
         DockAutoHideCheck.IsChecked = _settings.DockAutoHide;
+        LockDockIconsCheck.IsChecked = _settings.LockDockIcons;
 
         if (_settings.DockPosition == "Top")
         {
@@ -269,6 +270,7 @@ public partial class SettingsWindow : Window
     private void DockSetting_Changed(object sender, RoutedEventArgs e)
     {
         _settings.DockAutoHide = DockAutoHideCheck.IsChecked == true;
+        _settings.LockDockIcons = LockDockIconsCheck.IsChecked == true;
         _settings.ShowWeather = ShowWeatherCheck.IsChecked == true;
         _settings.ShowClock = ShowClockCheck.IsChecked == true;
         _settings.Save();

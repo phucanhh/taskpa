@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Windows.Media.Devices;
 
 namespace Taskpa.Services;
 
@@ -13,10 +13,12 @@ public sealed class AudioOutputDevice
 
 public sealed class AudioControlService : IDisposable
 {
+    private readonly object _sync = new();
     private IMMDeviceEnumerator? _enumerator;
     private IMMDevice? _device;
     private IAudioEndpointVolume? _endpointVolume;
     private VolumeCallback? _callback;
+    private string _attachedDeviceId = "";
     private bool _disposed;
 
     public int VolumePercent { get; private set; } = 50;
@@ -29,35 +31,52 @@ public sealed class AudioControlService : IDisposable
         try
         {
             _enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+            MediaDevice.DefaultAudioRenderDeviceChanged += OnDefaultRenderDeviceChanged;
             AttachDefaultEndpoint();
         }
         catch { }
     }
 
-    private void AttachDefaultEndpoint()
+    private void OnDefaultRenderDeviceChanged(object sender, DefaultAudioRenderDeviceChangedEventArgs args)
     {
-        try
-        {
-            DetachEndpoint();
-            if (_enumerator == null) return;
-
-            int hr = _enumerator.GetDefaultAudioEndpoint(0 , 1 , out _device);
-            if (hr != 0 || _device == null) return;
-
-            Guid iid = typeof(IAudioEndpointVolume).GUID;
-            hr = _device.Activate(ref iid, 23 , IntPtr.Zero, out object volObj);
-            if (hr != 0 || volObj is not IAudioEndpointVolume ep) return;
-
-            _endpointVolume = ep;
-            _callback = new VolumeCallback(this);
-            _endpointVolume.RegisterControlChangeNotify(_callback);
-
-            ReadCurrentVolume();
-        }
-        catch { }
+        if (_disposed || args.Role != AudioDeviceRole.Default) return;
+        AttachDefaultEndpoint();
+        VolumeChanged?.Invoke(VolumePercent, IsMuted);
     }
 
-    private void DetachEndpoint()
+    private void AttachDefaultEndpoint()
+    {
+        lock (_sync)
+        {
+            try
+            {
+                DetachEndpointLocked();
+                if (_enumerator == null) return;
+
+                int hr = _enumerator.GetDefaultAudioEndpoint(0, 0, out _device);
+                if (hr != 0 || _device == null)
+                {
+                    hr = _enumerator.GetDefaultAudioEndpoint(0, 1, out _device);
+                    if (hr != 0 || _device == null) return;
+                }
+
+                try { _attachedDeviceId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default) ?? ""; } catch { }
+
+                Guid iid = typeof(IAudioEndpointVolume).GUID;
+                hr = _device.Activate(ref iid, 23, IntPtr.Zero, out object volObj);
+                if (hr != 0 || volObj is not IAudioEndpointVolume ep) return;
+
+                _endpointVolume = ep;
+                _callback = new VolumeCallback(this);
+                _endpointVolume.RegisterControlChangeNotify(_callback);
+
+                ReadCurrentVolumeLocked();
+            }
+            catch { }
+        }
+    }
+
+    private void DetachEndpointLocked()
     {
         try
         {
@@ -74,36 +93,63 @@ public sealed class AudioControlService : IDisposable
 
     public void ReadCurrentVolume()
     {
-        try
+        lock (_sync)
         {
-            if (_endpointVolume == null) return;
-            _endpointVolume.GetMasterVolumeLevelScalar(out float scalar);
-            _endpointVolume.GetMute(out bool muted);
-            VolumePercent = Math.Clamp((int)Math.Round(scalar * 100f), 0, 100);
-            IsMuted = muted;
+            try
+            {
+                string currentDefaultId = "";
+                try { currentDefaultId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default) ?? ""; } catch { }
+                if (_endpointVolume == null || (!string.IsNullOrEmpty(currentDefaultId) && !string.Equals(currentDefaultId, _attachedDeviceId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    AttachDefaultEndpoint();
+                    return;
+                }
+                ReadCurrentVolumeLocked();
+            }
+            catch { }
         }
-        catch { }
+    }
+
+    private void ReadCurrentVolumeLocked()
+    {
+        if (_endpointVolume == null) return;
+        _endpointVolume.GetMasterVolumeLevelScalar(out float scalar);
+        _endpointVolume.GetMute(out bool muted);
+        VolumePercent = Math.Clamp((int)Math.Round(scalar * 100f), 0, 100);
+        IsMuted = muted;
     }
 
     public void SetVolume(int percent)
     {
-        try
+        int newVol;
+        bool newMute;
+        lock (_sync)
         {
-            if (_endpointVolume == null) AttachDefaultEndpoint();
-            if (_endpointVolume == null) return;
-
-            int clamped = Math.Clamp(percent, 0, 100);
-            Guid ctx = Guid.Empty;
-            _endpointVolume.SetMasterVolumeLevelScalar(clamped / 100f, ref ctx);
-            if (IsMuted && clamped > 0)
+            try
             {
-                _endpointVolume.SetMute(false, ref ctx);
-                IsMuted = false;
+                string currentDefaultId = "";
+                try { currentDefaultId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default) ?? ""; } catch { }
+                if (_endpointVolume == null || (!string.IsNullOrEmpty(currentDefaultId) && !string.Equals(currentDefaultId, _attachedDeviceId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    AttachDefaultEndpoint();
+                }
+                if (_endpointVolume == null) return;
+
+                int clamped = Math.Clamp(percent, 0, 100);
+                Guid ctx = Guid.Empty;
+                _endpointVolume.SetMasterVolumeLevelScalar(clamped / 100f, ref ctx);
+                if (IsMuted && clamped > 0)
+                {
+                    _endpointVolume.SetMute(false, ref ctx);
+                    IsMuted = false;
+                }
+                VolumePercent = clamped;
+                newVol = VolumePercent;
+                newMute = IsMuted;
             }
-            VolumePercent = clamped;
-            VolumeChanged?.Invoke(VolumePercent, IsMuted);
+            catch { return; }
         }
-        catch { }
+        VolumeChanged?.Invoke(newVol, newMute);
     }
 
     public void AdjustVolume(int delta)
@@ -114,19 +160,26 @@ public sealed class AudioControlService : IDisposable
 
     public void ToggleMute()
     {
-        try
+        int newVol;
+        bool newMute;
+        lock (_sync)
         {
-            if (_endpointVolume == null) AttachDefaultEndpoint();
-            if (_endpointVolume == null) return;
+            try
+            {
+                if (_endpointVolume == null) AttachDefaultEndpoint();
+                if (_endpointVolume == null) return;
 
-            ReadCurrentVolume();
-            bool nextMute = !IsMuted;
-            Guid ctx = Guid.Empty;
-            _endpointVolume.SetMute(nextMute, ref ctx);
-            IsMuted = nextMute;
-            VolumeChanged?.Invoke(VolumePercent, IsMuted);
+                ReadCurrentVolumeLocked();
+                bool nextMute = !IsMuted;
+                Guid ctx = Guid.Empty;
+                _endpointVolume.SetMute(nextMute, ref ctx);
+                IsMuted = nextMute;
+                newVol = VolumePercent;
+                newMute = IsMuted;
+            }
+            catch { return; }
         }
-        catch { }
+        VolumeChanged?.Invoke(newVol, newMute);
     }
 
     internal void NotifyFromCom(float scalar, bool muted)
@@ -140,11 +193,15 @@ public sealed class AudioControlService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        DetachEndpoint();
-        if (_enumerator != null)
+        try { MediaDevice.DefaultAudioRenderDeviceChanged -= OnDefaultRenderDeviceChanged; } catch { }
+        lock (_sync)
         {
-            Marshal.ReleaseComObject(_enumerator);
-            _enumerator = null;
+            DetachEndpointLocked();
+            if (_enumerator != null)
+            {
+                Marshal.ReleaseComObject(_enumerator);
+                _enumerator = null;
+            }
         }
     }
 

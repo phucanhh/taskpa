@@ -522,6 +522,7 @@ public partial class DynamicIslandWindow : Window
 
         if (_activePage == 1)
         {
+            _audioService.ReadCurrentVolume();
             SyncControlCenterVolume(_audioService.VolumePercent, _audioService.IsMuted);
             _ = RefreshBluetoothStatusAsync();
         }
@@ -626,35 +627,20 @@ public partial class DynamicIslandWindow : Window
 
         try
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog
+            var picker = new AppPickerWindow();
+            if (picker.ShowDialog() == true && picker.SelectedApp != null)
             {
-                Title = "Select App or Shortcut for Quick Launch",
-                Filter = "Applications & Shortcuts (*.exe;*.lnk)|*.exe;*.lnk|All Files (*.*)|*.*",
-                DereferenceLinks = true,
-                Multiselect = true
-            };
-
-            if (dlg.ShowDialog() == true)
-            {
-                bool changed = false;
-                foreach (string file in dlg.FileNames)
+                var app = picker.SelectedApp;
+                if (!_settings.PinnedApps.Exists(p => string.Equals(p.Target, app.Target, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.IsNullOrWhiteSpace(file)) continue;
-                    if (_settings.PinnedApps.Exists(p => string.Equals(p.Target, file, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-
                     _settings.PinnedApps.Add(new PinnedAppItem
                     {
                         Id = Guid.NewGuid().ToString("N")[..8],
-                        Name = System.IO.Path.GetFileNameWithoutExtension(file),
-                        Target = file,
+                        Name = app.Name,
+                        Target = app.Target,
+                        Arguments = app.Args,
                         ThemeIconKey = ""
                     });
-                    changed = true;
-                }
-
-                if (changed)
-                {
                     _settings.Save();
                 }
             }

@@ -364,6 +364,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Dock Behavior &amp; Features" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
                                     <CheckBox x:Name="DockAutoHideCheck" Content="Auto-hide Dock &amp; reveal smoothly on edge hover" Style="{StaticResource ModernToggle}" IsChecked="True" Click="DockSetting_Changed" />
+                                    <CheckBox x:Name="LockDockIconsCheck" Content="Lock Dock icons (disable drag-and-drop reorder)" Style="{StaticResource ModernToggle}" Click="DockSetting_Changed" />
                                     <CheckBox x:Name="ShowWeatherCheck" Content="Enable Weather service sync" Style="{StaticResource ModernToggle}" IsChecked="True" Click="DockSetting_Changed" />
                                     <CheckBox x:Name="ShowClockCheck" Content="Show Calendar tile on Dock" Style="{StaticResource ModernToggle}" IsChecked="True" Click="DockSetting_Changed" />
                                 </StackPanel>

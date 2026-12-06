@@ -32,6 +32,7 @@ public class AppSettings
     public string TaskbarStyle { get; set; } = "FloatingDock";
     public bool ReserveWorkArea { get; set; } = false;
     public bool DockAutoHide { get; set; } = true;
+    public bool LockDockIcons { get; set; } = false;
     public bool AutoHideOnFullscreen { get; set; } = true;
     public bool EnableGpuBackdrop { get; set; } = true;
 

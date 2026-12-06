@@ -51,6 +51,8 @@ public partial class SmartDockWindow : Window
     private bool _isContextMenuOpen;
     private DateTime? _cursorLeftHaloUtc;
     private int _springIdCounter;
+    private Point _dragStartPoint;
+    private PinnedAppItem? _draggedPinnedItem;
 
     private TextBlock? _wWeatherIcon;
     private TextBlock? _wWeatherTemp;
@@ -525,6 +527,53 @@ public partial class SmartDockWindow : Window
                     ShowRunningGroupContextMenu(activeGroup);
                 else
                     ShowPinnedContextMenu(captured);
+            };
+
+            btn.AllowDrop = true;
+            btn.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                if (_settings.LockDockIcons) return;
+                _dragStartPoint = e.GetPosition(this);
+                _draggedPinnedItem = captured;
+            };
+            btn.PreviewMouseMove += (s, e) =>
+            {
+                if (_settings.LockDockIcons || _draggedPinnedItem != captured || e.LeftButton != MouseButtonState.Pressed) return;
+                var delta = e.GetPosition(this) - _dragStartPoint;
+                if (Math.Abs(delta.X) > 8 || Math.Abs(delta.Y) > 8)
+                {
+                    var itemToDrag = _draggedPinnedItem;
+                    _draggedPinnedItem = null;
+                    if (itemToDrag != null)
+                    {
+                        DragDrop.DoDragDrop(btn, new DataObject("TaskpaPinnedApp", itemToDrag), DragDropEffects.Move);
+                    }
+                }
+            };
+            btn.PreviewMouseLeftButtonUp += (_, _) => _draggedPinnedItem = null;
+            btn.DragOver += (s, e) =>
+            {
+                if (!_settings.LockDockIcons && e.Data.GetDataPresent("TaskpaPinnedApp"))
+                {
+                    e.Effects = DragDropEffects.Move;
+                    e.Handled = true;
+                }
+            };
+            btn.Drop += (s, e) =>
+            {
+                if (_settings.LockDockIcons || !e.Data.GetDataPresent("TaskpaPinnedApp")) return;
+                if (e.Data.GetData("TaskpaPinnedApp") is not PinnedAppItem sourceItem) return;
+                if (ReferenceEquals(sourceItem, captured)) return;
+
+                int oldIdx = _settings.PinnedApps.IndexOf(sourceItem);
+                int newIdx = _settings.PinnedApps.IndexOf(captured);
+                if (oldIdx >= 0 && newIdx >= 0 && oldIdx != newIdx)
+                {
+                    _settings.PinnedApps.RemoveAt(oldIdx);
+                    _settings.PinnedApps.Insert(newIdx, sourceItem);
+                    _settings.Save();
+                }
+                e.Handled = true;
             };
 
             EnsureSpringTransform(btn);
@@ -1121,16 +1170,60 @@ public partial class SmartDockWindow : Window
 
     private UIElement CreateCalendarWidget()
     {
-        var pill = CreateGlassWidgetPill(padX: 13);
-        pill.ToolTip = "Open Calendar";
-        var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        _wCalWeekday = new TextBlock { Text = DateTime.Now.ToString("dddd").ToUpperInvariant(), Foreground = new SolidColorBrush(Color.FromRgb(252, 165, 165)), FontSize = 9.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
-        _wCalShortDate = new TextBlock { Text = DateTime.Now.ToString("MMM d"), Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -1, 0, 0) };
-        sp.Children.Add(_wCalWeekday);
-        sp.Children.Add(_wCalShortDate);
-        pill.Child = sp;
-        pill.MouseLeftButtonUp += (_, e) => { e.Handled = true; SafeLaunch("outlookcal:"); };
-        return pill;
+        var now = DateTime.Now;
+        var card = new Border
+        {
+            Width = 54,
+            Height = 52,
+            CornerRadius = new CornerRadius(14),
+            Background = new SolidColorBrush(Color.FromArgb(200, 22, 26, 36)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(68, 255, 255, 255)),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(3, 0, 3, 2),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            ClipToBounds = true,
+            Cursor = Cursors.Hand,
+            ToolTip = now.ToString("dddd, dd/MM/yyyy")
+        };
+
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var topBand = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(225, 29, 72)),
+            CornerRadius = new CornerRadius(13, 13, 0, 0)
+        };
+        _wCalWeekday = new TextBlock
+        {
+            Text = $"T{now.Month}",
+            Foreground = Brushes.White,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        topBand.Child = _wCalWeekday;
+        Grid.SetRow(topBand, 0);
+
+        _wCalShortDate = new TextBlock
+        {
+            Text = now.Day.ToString("00"),
+            Foreground = Brushes.White,
+            FontSize = 18.5,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, -1, 0, 0)
+        };
+        Grid.SetRow(_wCalShortDate, 1);
+
+        grid.Children.Add(topBand);
+        grid.Children.Add(_wCalShortDate);
+        card.Child = grid;
+        card.MouseLeftButtonUp += (_, e) => { e.Handled = true; SafeLaunch("outlookcal:"); };
+        return card;
     }
 
     private UIElement CreateClockWidget()
@@ -1414,8 +1507,8 @@ public partial class SmartDockWindow : Window
     private void UpdateCalendarAndClockWidgets()
     {
         var now = DateTime.Now;
-        if (_wCalWeekday != null) _wCalWeekday.Text = now.ToString("dddd").ToUpperInvariant();
-        if (_wCalShortDate != null) _wCalShortDate.Text = now.ToString("MMM d");
+        if (_wCalWeekday != null) _wCalWeekday.Text = $"{GetShortVietnameseWeekday(now.DayOfWeek)} · T{now.Month}";
+        if (_wCalShortDate != null) _wCalShortDate.Text = now.Day.ToString("00");
         if (_wClockText != null) _wClockText.Text = now.ToString("HH:mm");
 
         if (_wDayProgDots.Count == 10 && _wDayProgPct != null)
@@ -1502,6 +1595,18 @@ public partial class SmartDockWindow : Window
         return menu;
     }
 
+    private static string GetShortVietnameseWeekday(DayOfWeek dow) => dow switch
+    {
+        DayOfWeek.Sunday => "CN",
+        DayOfWeek.Monday => "T2",
+        DayOfWeek.Tuesday => "T3",
+        DayOfWeek.Wednesday => "T4",
+        DayOfWeek.Thursday => "T5",
+        DayOfWeek.Friday => "T6",
+        DayOfWeek.Saturday => "T7",
+        _ => "CN"
+    };
+
     private void DockBorder_RightClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is FrameworkElement fe && fe.DataContext is PinnedAppItem or RunningAppGroup) return;
@@ -1512,6 +1617,13 @@ public partial class SmartDockWindow : Window
 
         var studioItem = new MenuItem { Header = "Dock Preferences (Taskpa Studio)" };
         studioItem.Click += (s, ev) => _toggleSettingsAction();
+
+        var lockItem = new MenuItem { Header = _settings.LockDockIcons ? "✓ Lock Dock Icons (Unlock)" : "Lock Dock Icons" };
+        lockItem.Click += (s, ev) =>
+        {
+            _settings.LockDockIcons = !_settings.LockDockIcons;
+            _settings.Save();
+        };
 
         var autoHideItem = new MenuItem { Header = _settings.DockAutoHide ? "✓ Auto-Hide Dock" : "Auto-Hide Dock" };
         autoHideItem.Click += (s, ev) =>
@@ -1528,6 +1640,7 @@ public partial class SmartDockWindow : Window
 
         menu.Items.Add(widgetsItem);
         menu.Items.Add(studioItem);
+        menu.Items.Add(lockItem);
         menu.Items.Add(autoHideItem);
         menu.Items.Add(toggleWinBar);
         menu.Items.Add(new Separator());

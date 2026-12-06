@@ -95,6 +95,20 @@ public partial class ControlFlyoutPopup : Window
                 _onClosedOrHidden();
             }
         };
+
+        _audioService.VolumeChanged += OnExternalVolumeChanged;
+        Closed += (_, _) => _audioService.VolumeChanged -= OnExternalVolumeChanged;
+    }
+
+    private void OnExternalVolumeChanged(int percent, bool muted)
+    {
+        if (!IsVisible || _draggingSoundPill || _draggingCcVolume) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            UpdatePillVisual(SoundPillTrack, SoundPillFill, SoundVolumeLabel, percent);
+            UpdatePillVisual(CcVolumeTrack, CcVolumeFill, CcVolumeLabel, percent);
+            CcMuteGlyph.Text = muted ? "\uE74F" : "\uE767";
+        });
     }
 
     public void ToggleModeAt(ControlFlyoutMode mode, Point anchorScreenPx, DisplayMonitorInfo mon, bool openDown)
@@ -137,6 +151,7 @@ public partial class ControlFlyoutPopup : Window
         {
             CcWifiSub.Text = _monitorService.CurrentMetrics.IsNetworkConnected ? "Connected" : "Offline";
             CcWifiCircle.Background = _monitorService.CurrentMetrics.IsNetworkConnected ? ActiveBlueBrush : InactiveCircleBrush;
+            SyncFocusDndState();
             _ = RefreshControlCenterBluetoothAsync();
             _ = RefreshBrightnessAsync();
         }
@@ -186,6 +201,7 @@ public partial class ControlFlyoutPopup : Window
 
     private void SyncMediaAndAudio()
     {
+        _audioService.ReadCurrentVolume();
         int vol = Math.Clamp(_audioService.VolumePercent, 0, 100);
         UpdatePillVisual(SoundPillTrack, SoundPillFill, SoundVolumeLabel, vol);
         UpdatePillVisual(CcVolumeTrack, CcVolumeFill, CcVolumeLabel, vol);
@@ -519,11 +535,37 @@ public partial class ControlFlyoutPopup : Window
 
     private void CcHotspot_Click(object sender, MouseButtonEventArgs e) { Hide(); _onClosedOrHidden(); SafeLaunch("ms-settings:network-mobilehotspot"); }
 
+    private const string NotificationsRegPath = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
+    private const string ToastsEnabledValue = "NOC_GLOBAL_SETTING_TOASTS_ENABLED";
+
+    private void SyncFocusDndState()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(NotificationsRegPath, false);
+            object? val = key?.GetValue(ToastsEnabledValue);
+            bool toastsDisabled = val is int i && i == 0;
+            _focusEnabled = toastsDisabled;
+        }
+        catch { }
+
+        CcFocusCircle.Background = _focusEnabled ? FocusPurpleBrush : InactiveCircleBrush;
+        CcFocusCard.BorderBrush = _focusEnabled
+            ? new SolidColorBrush(Color.FromArgb(140, 167, 139, 250))
+            : new SolidColorBrush(Color.FromArgb(38, 255, 255, 255));
+    }
+
     private void CcFocus_Click(object sender, MouseButtonEventArgs e)
     {
         _focusEnabled = !_focusEnabled;
-        CcFocusCircle.Background = _focusEnabled ? FocusPurpleBrush : InactiveCircleBrush;
-        SafeLaunch("ms-settings:quiethours");
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NotificationsRegPath, true);
+            key?.SetValue(ToastsEnabledValue, _focusEnabled ? 0 : 1, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+        catch { }
+
+        SyncFocusDndState();
     }
 
     private void CcTaskView_Click(object sender, MouseButtonEventArgs e)
