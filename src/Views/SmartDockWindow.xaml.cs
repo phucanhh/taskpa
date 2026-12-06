@@ -52,7 +52,9 @@ public partial class SmartDockWindow : Window
     private DateTime? _cursorLeftHaloUtc;
     private int _springIdCounter;
     private Point _dragStartPoint;
+    private Button? _draggedButton;
     private PinnedAppItem? _draggedPinnedItem;
+    private bool _didDragReorder;
     private string _lastPinnedFingerprint = "";
     private string _lastWidgetsFingerprint = "";
 
@@ -518,6 +520,11 @@ public partial class SmartDockWindow : Window
             var captured = item;
             btn.Click += (s, e) =>
             {
+                if (_didDragReorder)
+                {
+                    _didDragReorder = false;
+                    return;
+                }
                 PlayJumpAnimation(btn);
 
                 if (_pinnedActiveGroups.TryGetValue(btn, out var activeGroup) && activeGroup != null && activeGroup.Windows.Count > 0)
@@ -547,51 +554,69 @@ public partial class SmartDockWindow : Window
                     ShowPinnedContextMenu(captured);
             };
 
-            btn.AllowDrop = true;
             btn.PreviewMouseLeftButtonDown += (s, e) =>
             {
                 if (_settings.LockDockIcons) return;
-                _dragStartPoint = e.GetPosition(this);
+                _dragStartPoint = e.GetPosition(PinnedAppsPanel);
+                _draggedButton = btn;
                 _draggedPinnedItem = captured;
+                _didDragReorder = false;
             };
             btn.PreviewMouseMove += (s, e) =>
             {
-                if (_settings.LockDockIcons || _draggedPinnedItem != captured || e.LeftButton != MouseButtonState.Pressed) return;
-                var delta = e.GetPosition(this) - _dragStartPoint;
-                if (Math.Abs(delta.X) > 8 || Math.Abs(delta.Y) > 8)
+                if (_settings.LockDockIcons || _draggedButton != btn || _draggedPinnedItem != captured || e.LeftButton != MouseButtonState.Pressed) return;
+                var curPos = e.GetPosition(PinnedAppsPanel);
+                if (!_didDragReorder)
                 {
-                    var itemToDrag = _draggedPinnedItem;
-                    _draggedPinnedItem = null;
-                    if (itemToDrag != null)
+                    if (Math.Abs(curPos.X - _dragStartPoint.X) < 10) return;
+                    _didDragReorder = true;
+                    btn.Opacity = 0.72;
+                    btn.CaptureMouse();
+                }
+
+                int currentIdx = PinnedAppsPanel.Children.IndexOf(btn);
+                if (currentIdx < 0) return;
+
+                for (int i = 0; i < PinnedAppsPanel.Children.Count; i++)
+                {
+                    if (i == currentIdx || PinnedAppsPanel.Children[i] is not Button sibling) continue;
+                    var sibLeft = sibling.TranslatePoint(new Point(0, 0), PinnedAppsPanel).X;
+                    double sibCenter = sibLeft + sibling.ActualWidth / 2.0;
+
+                    bool moveLeft = i < currentIdx && curPos.X < sibCenter;
+                    bool moveRight = i > currentIdx && curPos.X > sibCenter;
+                    if (moveLeft || moveRight)
                     {
-                        DragDrop.DoDragDrop(btn, new DataObject("TaskpaPinnedApp", itemToDrag), DragDropEffects.Move);
+                        PinnedAppsPanel.Children.RemoveAt(currentIdx);
+                        PinnedAppsPanel.Children.Insert(i, btn);
+
+                        int modelOld = _settings.PinnedApps.IndexOf(captured);
+                        if (modelOld >= 0 && i < _settings.PinnedApps.Count)
+                        {
+                            _settings.PinnedApps.RemoveAt(modelOld);
+                            _settings.PinnedApps.Insert(i, captured);
+                        }
+                        RebuildDockButtonList();
+                        break;
                     }
                 }
             };
-            btn.PreviewMouseLeftButtonUp += (_, _) => _draggedPinnedItem = null;
-            btn.DragOver += (s, e) =>
+            btn.PreviewMouseLeftButtonUp += (s, e) =>
             {
-                if (!_settings.LockDockIcons && e.Data.GetDataPresent("TaskpaPinnedApp"))
-                {
-                    e.Effects = DragDropEffects.Move;
-                    e.Handled = true;
-                }
-            };
-            btn.Drop += (s, e) =>
-            {
-                if (_settings.LockDockIcons || !e.Data.GetDataPresent("TaskpaPinnedApp")) return;
-                if (e.Data.GetData("TaskpaPinnedApp") is not PinnedAppItem sourceItem) return;
-                if (ReferenceEquals(sourceItem, captured)) return;
+                if (_draggedButton != btn) return;
+                bool wasDragging = _didDragReorder;
+                _draggedButton = null;
+                _draggedPinnedItem = null;
+                btn.Opacity = 1.0;
+                if (btn.IsMouseCaptured) btn.ReleaseMouseCapture();
 
-                int oldIdx = _settings.PinnedApps.IndexOf(sourceItem);
-                int newIdx = _settings.PinnedApps.IndexOf(captured);
-                if (oldIdx >= 0 && newIdx >= 0 && oldIdx != newIdx)
+                if (wasDragging)
                 {
-                    _settings.PinnedApps.RemoveAt(oldIdx);
-                    _settings.PinnedApps.Insert(newIdx, sourceItem);
+                    e.Handled = true;
+                    _lastPinnedFingerprint = string.Join("|", _settings.PinnedApps.Select(p => $"{p.Id}:{p.Target}:{p.Name}"));
                     _settings.Save();
+                    _didDragReorder = false;
                 }
-                e.Handled = true;
             };
 
             EnsureSpringTransform(btn);

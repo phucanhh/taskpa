@@ -151,6 +151,7 @@ public partial class DynamicIslandWindow : Window
         Closed += DynamicIslandWindow_Closed;
         DragOver += DynamicIslandWindow_DragOver;
         Drop += DynamicIslandWindow_Drop;
+        CtrlVolTrack.SizeChanged += (_, _) => SyncControlCenterVolume(_audioService.VolumePercent, _audioService.IsMuted);
     }
 
     private void DynamicIslandWindow_Loaded(object sender, RoutedEventArgs e)
