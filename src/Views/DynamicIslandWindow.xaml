@@ -498,9 +498,14 @@
                                             <TextBlock Text="&#xE738;" FontFamily="{StaticResource IconFont}" FontSize="10.5" />
                                         </Button>
 
-                                        <Border x:Name="CtrlVolTrack" Grid.Column="2" Height="8" CornerRadius="4" Background="#28FFFFFF" VerticalAlignment="Center" Cursor="Hand"
-                                                MouseLeftButtonDown="CtrlVolTrack_MouseLeftButtonDown" ClipToBounds="True">
-                                            <Border x:Name="CtrlVolFill" HorizontalAlignment="Left" Width="80" Background="#6EE7B7" CornerRadius="4" />
+                                        <Border x:Name="CtrlVolTrack" Grid.Column="2" Height="16" CornerRadius="8" Background="#28FFFFFF" VerticalAlignment="Center" Cursor="Hand"
+                                                MouseLeftButtonDown="CtrlVolTrack_MouseLeftButtonDown"
+                                                MouseMove="CtrlVolTrack_MouseMove"
+                                                MouseLeftButtonUp="CtrlVolTrack_MouseLeftButtonUp"
+                                                ClipToBounds="True">
+                                            <Border x:Name="CtrlVolFill" HorizontalAlignment="Left" Width="80" MinWidth="16" Background="#6EE7B7" CornerRadius="8">
+                                                <Border Width="12" Height="12" CornerRadius="6" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Background="#FFFFFF" />
+                                            </Border>
                                         </Border>
 
                                         <Button Grid.Column="3" Style="{StaticResource CircleIconBtn}" Width="26" Height="26" Margin="6,0,6,0" Click="VolUpBtn_Click" ToolTip="Volume Up (+5%)">

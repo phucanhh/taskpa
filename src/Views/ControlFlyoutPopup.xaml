@@ -17,58 +17,6 @@
         FontFamily="{StaticResource AppFont}">
 
     <Window.Resources>
-        <Style x:Key="MacPillSlider" TargetType="Slider">
-            <Setter Property="Height" Value="24" />
-            <Setter Property="Minimum" Value="0" />
-            <Setter Property="Maximum" Value="100" />
-            <Setter Property="SmallChange" Value="1" />
-            <Setter Property="LargeChange" Value="5" />
-            <Setter Property="IsMoveToPointEnabled" Value="True" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center" Height="24">
-                            <Border Height="22" CornerRadius="11" Background="#28FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1" />
-                            <Track x:Name="PART_Track" VerticalAlignment="Center" Height="22">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="22" CornerRadius="11,0,0,11" Background="#F2FFFFFF" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="22" Background="Transparent" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Width="22" Height="22">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Border Width="22" Height="22" CornerRadius="11" Background="#FFFFFF" BorderBrush="#28000000" BorderThickness="1">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.32" Color="#000000" />
-                                                    </Border.Effect>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="MacToggleSwitch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -174,10 +122,41 @@
             <StackPanel x:Name="SoundView" Visibility="Collapsed">
                 <TextBlock Text="Sound" Foreground="#FFFFFF" FontSize="14.5" FontWeight="SemiBold" Margin="2,0,0,10" />
 
-                <Grid Margin="0,0,0,12">
-                    <Slider x:Name="SoundVolumeSlider" Style="{StaticResource MacPillSlider}" ValueChanged="SoundVolumeSlider_ValueChanged" />
-                    <TextBlock x:Name="SoundVolumeLabel" Text="100" Foreground="#1E293B" FontSize="11" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-                </Grid>
+                <Border x:Name="SoundPillTrack"
+                        Height="26"
+                        CornerRadius="13"
+                        Background="#28FFFFFF"
+                        BorderBrush="#2CFFFFFF"
+                        BorderThickness="1"
+                        Margin="0,0,0,12"
+                        ClipToBounds="True"
+                        Cursor="Hand"
+                        MouseLeftButtonDown="SoundPill_MouseDown"
+                        MouseMove="SoundPill_MouseMove"
+                        MouseLeftButtonUp="SoundPill_MouseUp"
+                        MouseWheel="SoundPill_MouseWheel">
+                    <Grid>
+                        <Border x:Name="SoundPillFill"
+                                HorizontalAlignment="Left"
+                                Width="200"
+                                MinWidth="26"
+                                CornerRadius="12"
+                                Background="#F4FFFFFF">
+                            <Border Width="20" Height="20"
+                                    CornerRadius="10"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,2,0"
+                                    Background="#FFFFFF"
+                                    BorderBrush="#1E000000"
+                                    BorderThickness="1" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False">
+                            <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" Foreground="#334155" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock x:Name="SoundVolumeLabel" Text="100" Foreground="#1E293B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
                 <Border Height="1" Background="#22FFFFFF" Margin="0,0,0,8" />
 
@@ -333,26 +312,87 @@
 
                 <Border Style="{StaticResource GlassSubCard}" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="Display" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" Margin="2,0,0,6" />
-                        <Grid>
-                            <Slider x:Name="CcBrightnessSlider" Style="{StaticResource MacPillSlider}" Value="75" ValueChanged="CcBrightnessSlider_ValueChanged" />
-                            <TextBlock x:Name="CcBrightnessLabel" Text="75" Foreground="#1E293B" FontSize="11" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-                        </Grid>
+                        <TextBlock Text="Display" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" Margin="2,0,0,7" />
+                        <Border x:Name="CcBrightnessTrack"
+                                Height="26"
+                                CornerRadius="13"
+                                Background="#28FFFFFF"
+                                BorderBrush="#2CFFFFFF"
+                                BorderThickness="1"
+                                ClipToBounds="True"
+                                Cursor="Hand"
+                                MouseLeftButtonDown="CcBrightnessPill_MouseDown"
+                                MouseMove="CcBrightnessPill_MouseMove"
+                                MouseLeftButtonUp="CcBrightnessPill_MouseUp"
+                                MouseWheel="CcBrightnessPill_MouseWheel">
+                            <Grid>
+                                <Border x:Name="CcBrightnessFill"
+                                        HorizontalAlignment="Left"
+                                        Width="180"
+                                        MinWidth="26"
+                                        CornerRadius="12"
+                                        Background="#F4FFFFFF">
+                                    <Border Width="20" Height="20"
+                                            CornerRadius="10"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,2,0"
+                                            Background="#FFFFFF"
+                                            BorderBrush="#1E000000"
+                                            BorderThickness="1" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False">
+                                    <TextBlock Text="&#xE706;" FontFamily="{StaticResource IconFont}" Foreground="#334155" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="CcBrightnessLabel" Text="75" Foreground="#1E293B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource GlassSubCard}" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="Sound" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" Margin="2,0,0,6" />
+                        <TextBlock Text="Sound" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" Margin="2,0,0,7" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0">
-                                <Slider x:Name="CcVolumeSlider" Style="{StaticResource MacPillSlider}" ValueChanged="CcVolumeSlider_ValueChanged" />
-                                <TextBlock x:Name="CcVolumeLabel" Text="100" Foreground="#1E293B" FontSize="11" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-                            </Grid>
+                            <Border x:Name="CcVolumeTrack"
+                                    Grid.Column="0"
+                                    Height="26"
+                                    CornerRadius="13"
+                                    Background="#28FFFFFF"
+                                    BorderBrush="#2CFFFFFF"
+                                    BorderThickness="1"
+                                    ClipToBounds="True"
+                                    Cursor="Hand"
+                                    MouseLeftButtonDown="CcVolumePill_MouseDown"
+                                    MouseMove="CcVolumePill_MouseMove"
+                                    MouseLeftButtonUp="CcVolumePill_MouseUp"
+                                    MouseWheel="SoundPill_MouseWheel">
+                                <Grid>
+                                    <Border x:Name="CcVolumeFill"
+                                            HorizontalAlignment="Left"
+                                            Width="180"
+                                            MinWidth="26"
+                                            CornerRadius="12"
+                                            Background="#F4FFFFFF">
+                                        <Border Width="20" Height="20"
+                                                CornerRadius="10"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,2,0"
+                                                Background="#FFFFFF"
+                                                BorderBrush="#1E000000"
+                                                BorderThickness="1" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False">
+                                        <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" Foreground="#334155" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBlock x:Name="CcVolumeLabel" Text="100" Foreground="#1E293B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                             <Button Grid.Column="1" Width="28" Height="28" Margin="8,0,0,0" Style="{StaticResource FlyoutMediaBtn}" Background="#24FFFFFF" Click="CcMute_Click" ToolTip="Mute / Unmute">
                                 <TextBlock x:Name="CcMuteGlyph" Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="12" />
                             </Button>

@@ -34,6 +34,10 @@ public partial class ControlFlyoutPopup : Window
     private ControlFlyoutMode _currentMode = ControlFlyoutMode.ControlCenter;
     private bool _syncingSliders;
     private bool _focusEnabled;
+    private bool _draggingSoundPill;
+    private bool _draggingCcVolume;
+    private bool _draggingCcBrightness;
+    private int _currentBrightness = 75;
 
     private static readonly SolidColorBrush ActiveBlueBrush;
     private static readonly SolidColorBrush InactiveCircleBrush;
@@ -125,6 +129,8 @@ public partial class ControlFlyoutPopup : Window
         Opacity = 0;
         Show();
         UpdateLayout();
+        SyncMediaAndAudio();
+        UpdatePillVisual(CcBrightnessTrack, CcBrightnessFill, CcBrightnessLabel, _currentBrightness);
 
         double wDip = ActualWidth > 0 ? ActualWidth : Width;
         double hDip = ActualHeight > 0 ? ActualHeight : 340;
@@ -152,16 +158,21 @@ public partial class ControlFlyoutPopup : Window
         Activate();
     }
 
+    private static void UpdatePillVisual(Border track, Border fill, TextBlock label, int percent)
+    {
+        int clamped = Math.Clamp(percent, 0, 100);
+        label.Text = clamped.ToString();
+        double trackW = track.ActualWidth > 0 ? track.ActualWidth : 240.0;
+        double minW = 26.0;
+        fill.Width = minW + (Math.Max(0, trackW - minW) * (clamped / 100.0));
+    }
+
     private void SyncMediaAndAudio()
     {
-        _syncingSliders = true;
         int vol = Math.Clamp(_audioService.VolumePercent, 0, 100);
-        SoundVolumeSlider.Value = vol;
-        SoundVolumeLabel.Text = vol.ToString();
-        CcVolumeSlider.Value = vol;
-        CcVolumeLabel.Text = vol.ToString();
+        UpdatePillVisual(SoundPillTrack, SoundPillFill, SoundVolumeLabel, vol);
+        UpdatePillVisual(CcVolumeTrack, CcVolumeFill, CcVolumeLabel, vol);
         CcMuteGlyph.Text = _audioService.IsMuted ? "\uE74F" : "\uE767";
-        _syncingSliders = false;
 
         var track = _mediaService.CurrentTrack;
         string title = string.IsNullOrWhiteSpace(track.Title) ? "Nothing Playing" : track.Title;
@@ -358,52 +369,108 @@ public partial class ControlFlyoutPopup : Window
 
     private async Task RefreshBrightnessAsync()
     {
-        int current = await Task.Run(() =>
+        int current = await Task.Run(BrightnessService.GetBrightness);
+        _currentBrightness = Math.Clamp(current, 5, 100);
+        await Dispatcher.InvokeAsync(() =>
         {
-            try
-            {
-                var psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness\"")
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true
-                };
-                using var proc = Process.Start(psi);
-                string? output = proc?.StandardOutput.ReadToEnd()?.Trim();
-                if (int.TryParse(output, out int val)) return Math.Clamp(val, 0, 100);
-            }
-            catch { }
-            return -1;
+            UpdatePillVisual(CcBrightnessTrack, CcBrightnessFill, CcBrightnessLabel, _currentBrightness);
         });
-
-        if (current >= 0)
-        {
-            await Dispatcher.InvokeAsync(() =>
-            {
-                _syncingSliders = true;
-                CcBrightnessSlider.Value = current;
-                CcBrightnessLabel.Text = current.ToString();
-                _syncingSliders = false;
-            });
-        }
     }
 
-    private static void SetBrightnessAsync(int level)
+    private static int PercentFromTrackPointer(Border track, MouseEventArgs e)
     {
-        int clamped = Math.Clamp(level, 5, 100);
-        Task.Run(() =>
-        {
-            try
-            {
-                var psi = new ProcessStartInfo("powershell", $"-NoProfile -Command \"(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1,{clamped})\"")
-                {
-                    CreateNoWindow = true,
-                    UseShellExecute = false
-                };
-                using var proc = Process.Start(psi);
-            }
-            catch { }
-        });
+        double w = track.ActualWidth;
+        if (w <= 26) return 50;
+        double x = e.GetPosition(track).X;
+        double ratio = Math.Clamp((x - 13.0) / (w - 26.0), 0.0, 1.0);
+        return (int)Math.Round(ratio * 100.0);
+    }
+
+    private void ApplyVolumeFromPill(int v)
+    {
+        int clamped = Math.Clamp(v, 0, 100);
+        UpdatePillVisual(SoundPillTrack, SoundPillFill, SoundVolumeLabel, clamped);
+        UpdatePillVisual(CcVolumeTrack, CcVolumeFill, CcVolumeLabel, clamped);
+        _audioService.SetVolume(clamped);
+    }
+
+    private void ApplyBrightnessFromPill(int v)
+    {
+        _currentBrightness = Math.Clamp(v, 5, 100);
+        UpdatePillVisual(CcBrightnessTrack, CcBrightnessFill, CcBrightnessLabel, _currentBrightness);
+        BrightnessService.SetBrightnessCoalesced(_currentBrightness);
+    }
+
+    private void SoundPill_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _draggingSoundPill = true;
+        SoundPillTrack.CaptureMouse();
+        ApplyVolumeFromPill(PercentFromTrackPointer(SoundPillTrack, e));
+    }
+
+    private void SoundPill_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingSoundPill || e.LeftButton != MouseButtonState.Pressed) return;
+        ApplyVolumeFromPill(PercentFromTrackPointer(SoundPillTrack, e));
+    }
+
+    private void SoundPill_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingSoundPill) return;
+        _draggingSoundPill = false;
+        SoundPillTrack.ReleaseMouseCapture();
+    }
+
+    private void SoundPill_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        ApplyVolumeFromPill(_audioService.VolumePercent + (e.Delta > 0 ? 4 : -4));
+        e.Handled = true;
+    }
+
+    private void CcVolumePill_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _draggingCcVolume = true;
+        CcVolumeTrack.CaptureMouse();
+        ApplyVolumeFromPill(PercentFromTrackPointer(CcVolumeTrack, e));
+    }
+
+    private void CcVolumePill_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingCcVolume || e.LeftButton != MouseButtonState.Pressed) return;
+        ApplyVolumeFromPill(PercentFromTrackPointer(CcVolumeTrack, e));
+    }
+
+    private void CcVolumePill_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingCcVolume) return;
+        _draggingCcVolume = false;
+        CcVolumeTrack.ReleaseMouseCapture();
+    }
+
+    private void CcBrightnessPill_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _draggingCcBrightness = true;
+        CcBrightnessTrack.CaptureMouse();
+        ApplyBrightnessFromPill(PercentFromTrackPointer(CcBrightnessTrack, e));
+    }
+
+    private void CcBrightnessPill_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingCcBrightness || e.LeftButton != MouseButtonState.Pressed) return;
+        ApplyBrightnessFromPill(PercentFromTrackPointer(CcBrightnessTrack, e));
+    }
+
+    private void CcBrightnessPill_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingCcBrightness) return;
+        _draggingCcBrightness = false;
+        CcBrightnessTrack.ReleaseMouseCapture();
+    }
+
+    private void CcBrightnessPill_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        ApplyBrightnessFromPill(_currentBrightness + (e.Delta > 0 ? 5 : -5));
+        e.Handled = true;
     }
 
     private async void BtPowerSwitch_Click(object sender, RoutedEventArgs e)
@@ -416,30 +483,6 @@ public partial class ControlFlyoutPopup : Window
     private void RefreshBt_Click(object sender, RoutedEventArgs e) => _ = RefreshBluetoothViewAsync();
     private void OpenBtSettings_Click(object sender, MouseButtonEventArgs e) { Hide(); _onClosedOrHidden(); SafeLaunch("ms-settings:bluetooth"); }
     private void OpenSoundSettings_Click(object sender, MouseButtonEventArgs e) { Hide(); _onClosedOrHidden(); SafeLaunch("ms-settings:sound"); }
-
-    private void SoundVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_syncingSliders || SoundVolumeLabel == null) return;
-        int v = (int)Math.Round(e.NewValue);
-        SoundVolumeLabel.Text = v.ToString();
-        _audioService.SetVolume(v);
-    }
-
-    private void CcVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_syncingSliders || CcVolumeLabel == null) return;
-        int v = (int)Math.Round(e.NewValue);
-        CcVolumeLabel.Text = v.ToString();
-        _audioService.SetVolume(v);
-    }
-
-    private void CcBrightnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_syncingSliders || CcBrightnessLabel == null) return;
-        int v = (int)Math.Round(e.NewValue);
-        CcBrightnessLabel.Text = v.ToString();
-        SetBrightnessAsync(v);
-    }
 
     private void CcMute_Click(object sender, RoutedEventArgs e)
     {

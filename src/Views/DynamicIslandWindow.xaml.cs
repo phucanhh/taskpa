@@ -68,6 +68,7 @@ public partial class DynamicIslandWindow : Window
     private bool _isPinned;
     private bool _isDialogOpen;
     private bool _hiddenByFullscreen;
+    private bool _draggingCtrlVol;
     private Color? _activeMediaAccent;
     private readonly int? _fixedMonitorIndex;
 
@@ -759,7 +760,8 @@ public partial class DynamicIslandWindow : Window
         CtrlVolIcon.Text = muted || percent == 0 ? "\uE74F" : (percent < 35 ? "\uE992" : (percent < 70 ? "\uE994" : "\uE767"));
         CtrlVolPercentText.Text = muted ? "Mute" : $"{percent}%";
         double trackW = CtrlVolTrack.ActualWidth > 0 ? CtrlVolTrack.ActualWidth : 165.0;
-        CtrlVolFill.Width = muted ? 0 : Math.Clamp(percent / 100.0 * trackW, 0, trackW);
+        double minW = 16.0;
+        CtrlVolFill.Width = muted ? minW : minW + (Math.Max(0, trackW - minW) * (Math.Clamp(percent, 0, 100) / 100.0));
     }
 
     private void VolDownBtn_Click(object sender, RoutedEventArgs e)
@@ -774,13 +776,37 @@ public partial class DynamicIslandWindow : Window
         _audioService.AdjustVolume(5);
     }
 
+    private void UpdateIslandVolumeFromPointer(MouseEventArgs e)
+    {
+        double w = CtrlVolTrack.ActualWidth;
+        if (w <= 16) return;
+        double ratio = Math.Clamp((e.GetPosition(CtrlVolTrack).X - 8.0) / (w - 16.0), 0.0, 1.0);
+        int pct = (int)Math.Round(ratio * 100.0);
+        SyncControlCenterVolume(pct, false);
+        _audioService.SetVolume(pct);
+    }
+
     private void CtrlVolTrack_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        double w = CtrlVolTrack.ActualWidth;
-        if (w <= 0) return;
-        int pct = (int)Math.Round(Math.Clamp(e.GetPosition(CtrlVolTrack).X / w, 0.0, 1.0) * 100.0);
-        _audioService.SetVolume(pct);
+        _draggingCtrlVol = true;
+        CtrlVolTrack.CaptureMouse();
+        UpdateIslandVolumeFromPointer(e);
+    }
+
+    private void CtrlVolTrack_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingCtrlVol || e.LeftButton != MouseButtonState.Pressed) return;
+        e.Handled = true;
+        UpdateIslandVolumeFromPointer(e);
+    }
+
+    private void CtrlVolTrack_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingCtrlVol) return;
+        e.Handled = true;
+        _draggingCtrlVol = false;
+        CtrlVolTrack.ReleaseMouseCapture();
     }
 
     private void WifiPill_Click(object sender, MouseButtonEventArgs e)
