@@ -66,8 +66,8 @@ public static class DockWidgetCatalog
 
         new DockWidgetDefinition(
             "quick_toggles", "Quick Toggles", "System",
-            "1-click Wi-Fi, Bluetooth & Audio Mute glass pill",
-            "📶  ᛒ  🔊", "Quick Toggles", "#38BDF8"),
+            "Wi-Fi, Bluetooth devices, Sound output & macOS Control Center",
+            "Wi-Fi · BT · Sound · CC", "Control Center", "#38BDF8"),
 
         new DockWidgetDefinition(
             "now_playing", "Now Playing", "Media & Weather",

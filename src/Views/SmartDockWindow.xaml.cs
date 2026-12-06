@@ -43,6 +43,7 @@ public partial class SmartDockWindow : Window
     private readonly Dictionary<Button, string> _buttonSpringKey = new();
     private WindowPreviewPopup? _previewPopup;
     private TaskListPopup? _taskListPopup;
+    private ControlFlyoutPopup? _controlFlyout;
     private WidgetGalleryWindow? _widgetGalleryWindow;
     private Button? _lastHoveredButton;
     private bool _hiddenByFullscreen;
@@ -80,7 +81,7 @@ public partial class SmartDockWindow : Window
     private TimeSpan _swElapsed = TimeSpan.Zero;
     private bool _swRunning;
 
-    private bool IsTaskListOpen => _taskListPopup != null && _taskListPopup.IsVisible;
+    private bool IsTaskListOpen => (_taskListPopup != null && _taskListPopup.IsVisible) || (_controlFlyout != null && _controlFlyout.IsVisible);
 
     private static readonly SolidColorBrush ActivePillBrush;
     private static readonly SolidColorBrush RunningPillBrush;
@@ -222,6 +223,7 @@ public partial class SmartDockWindow : Window
         _spring.Dispose();
         _previewPopup?.Close();
         _taskListPopup?.Close();
+        _controlFlyout?.Close();
         _widgetGalleryWindow?.Close();
         _settings.SettingsChanged -= ApplySettings;
         _windowTracker.GroupsChanged -= OnRunningGroupsChanged;
@@ -415,6 +417,7 @@ public partial class SmartDockWindow : Window
                 _hiddenByFullscreen = true;
                 _previewPopup?.HidePopup();
                 _taskListPopup?.Hide();
+                _controlFlyout?.Hide();
                 Visibility = Visibility.Collapsed;
             }
             else if (!isFullscreen && _hiddenByFullscreen)
@@ -1283,37 +1286,51 @@ public partial class SmartDockWindow : Window
         return pill;
     }
 
+    private void OpenControlFlyout(ControlFlyoutMode mode, FrameworkElement anchor)
+    {
+        _autoHideTimer.Stop();
+        _controlFlyout ??= new ControlFlyoutPopup(
+            _audioService,
+            _mediaService,
+            _monitorService,
+            onClosedOrHidden: () => ScheduleAutoHideIfNeeded());
+
+        var screenPx = anchor.PointToScreen(new Point(anchor.ActualWidth / 2.0, 0));
+        var mon = MonitorHelper.GetTargetMonitor(ResolveMonitorIndex());
+        bool openDown = string.Equals(_settings.DockPosition, "Top", StringComparison.OrdinalIgnoreCase);
+        _controlFlyout.ToggleModeAt(mode, screenPx, mon, openDown);
+    }
+
     private UIElement CreateQuickTogglesWidget()
     {
         var pill = CreateGlassWidgetPill(padX: 7);
-        pill.ToolTip = "Quick Toggles (Wi-Fi · Bluetooth · Mute)";
+        pill.ToolTip = "Wi-Fi · Bluetooth · Sound · Control Center";
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
         var iconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-        Border MakeBtn(string glyph, string tip, Action onClick, out TextBlock tb)
+        Border MakeBtn(string glyph, string tip, Action<Border> onClick, out TextBlock tb)
         {
             var b = new Border
             {
-                Width = 30, Height = 30,
-                CornerRadius = new CornerRadius(15),
-                Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
-                Margin = new Thickness(2, 0, 2, 0),
+                Width = 32, Height = 32,
+                CornerRadius = new CornerRadius(16),
+                Background = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255)),
+                Margin = new Thickness(2.5, 0, 2.5, 0),
                 Cursor = Cursors.Hand,
                 ToolTip = tip
             };
-            tb = new TextBlock { Text = glyph, FontFamily = iconFont, Foreground = Brushes.White, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            tb = new TextBlock { Text = glyph, FontFamily = iconFont, Foreground = Brushes.White, FontSize = 13.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             b.Child = tb;
-            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(); };
+            b.MouseEnter += (_, _) => b.Background = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+            b.MouseLeave += (_, _) => b.Background = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; onClick(b); };
             return b;
         }
 
-        row.Children.Add(MakeBtn("\uE701", "Wi-Fi Networks", () => SafeLaunch("ms-availablenetworks:"), out _));
-        row.Children.Add(MakeBtn("\uE702", "Bluetooth Settings", () => SafeLaunch("ms-settings:bluetooth"), out _));
-        row.Children.Add(MakeBtn(_audioService.IsMuted ? "\uE74F" : "\uE767", "Toggle Mute", () =>
-        {
-            _audioService.ToggleMute();
-            if (_wMuteGlyph != null) _wMuteGlyph.Text = _audioService.IsMuted ? "\uE74F" : "\uE767";
-        }, out _wMuteGlyph));
+        row.Children.Add(MakeBtn("\uE701", "Wi-Fi Networks", _ => SafeLaunch("ms-availablenetworks:"), out _));
+        row.Children.Add(MakeBtn("\uE702", "Bluetooth Devices", b => OpenControlFlyout(ControlFlyoutMode.Bluetooth, b), out _));
+        row.Children.Add(MakeBtn(_audioService.IsMuted ? "\uE74F" : "\uE767", "Sound & Audio Output", b => OpenControlFlyout(ControlFlyoutMode.Sound, b), out _wMuteGlyph));
+        row.Children.Add(MakeBtn("\uE9E9", "Control Center", b => OpenControlFlyout(ControlFlyoutMode.ControlCenter, b), out _));
 
         pill.Child = row;
         return pill;
