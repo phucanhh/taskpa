@@ -600,10 +600,10 @@ public partial class SmartDockWindow : Window
                 _draggedButton = null;
                 _draggedPinnedItem = null;
                 btn.Opacity = 1.0;
-                if (btn.IsMouseCaptured) btn.ReleaseMouseCapture();
 
                 if (wasDragging)
                 {
+                    if (btn.IsMouseCaptured) btn.ReleaseMouseCapture();
                     e.Handled = true;
                     _lastPinnedFingerprint = string.Join("|", _settings.PinnedApps.Select(p => $"{p.Id}:{p.Target}:{p.Name}"));
                     _settings.Save();

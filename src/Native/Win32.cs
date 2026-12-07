@@ -428,11 +428,17 @@ public static class Win32
 
             if (IsIconic(hwnd))
             {
-                ShowWindowAsync(hwnd, SW_RESTORE);
+                ShowWindow(hwnd, SW_RESTORE);
             }
             else if (!IsWindowVisible(hwnd))
             {
-                ShowWindowAsync(hwnd, SW_SHOW);
+                ShowWindow(hwnd, SW_SHOW);
+            }
+
+            if (SetForegroundWindow(hwnd))
+            {
+                BringWindowToTop(hwnd);
+                return;
             }
 
             IntPtr fgHwnd = GetForegroundWindow();
@@ -452,6 +458,10 @@ public static class Win32
                 BringWindowToTop(hwnd);
                 if (!SetForegroundWindow(hwnd))
                 {
+                    keybd_event(0x12, 0, 0x0001, UIntPtr.Zero);
+                    keybd_event(0x12, 0, 0x0001 | 0x0002, UIntPtr.Zero);
+                    BringWindowToTop(hwnd);
+                    SetForegroundWindow(hwnd);
                     SwitchToThisWindow(hwnd, true);
                 }
             }
